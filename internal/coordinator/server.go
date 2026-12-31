@@ -60,10 +60,10 @@ type Server struct {
 	hf         *huggingface.Client
 	adminToken string
 
-	mu         sync.Mutex
-	challenges map[string]protocol.Challenge
-	catalogAt  time.Time
-	catalog    []protocol.HFModel
+	mu           sync.Mutex
+	challenges   map[string]protocol.Challenge
+	catalogAt    time.Time
+	catalog      []protocol.HFModel
 	jobQueues    map[string]chan protocol.InferenceJob
 	jobResults   map[string]chan protocol.InferenceJobResult
 	sessions     map[string]time.Time
@@ -490,7 +490,7 @@ func resolveRPCAddr(rawAddr, fallbackIP string) string {
 		return ""
 	}
 	if strings.HasPrefix(addr, ":") && fallbackIP != "" {
-		return fallbackIP + addr
+		return net.JoinHostPort(fallbackIP, strings.TrimPrefix(addr, ":"))
 	}
 	return addr
 }
@@ -788,21 +788,29 @@ func (s *Server) handleNodeRenewCert(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleV1Models(w http.ResponseWriter, _ *http.Request) {
 	now := time.Now().UTC()
 	seen := make(map[string]map[string]any)
+	add := func(id string, created int64) {
+		if id == "" {
+			return
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = map[string]any{
+				"id":       id,
+				"object":   "model",
+				"created":  created,
+				"owned_by": "meownet",
+			}
+		}
+	}
 	for _, n := range s.store.ListNodes() {
 		if n.Status != "verified" || now.Sub(n.LastSeen) > onlineThreshold {
 			continue
 		}
+		if n.ActiveModel != "" {
+			add(n.ActiveModel, n.LastSeen.Unix())
+		}
 		for _, m := range n.Models {
-			if m.Status != "running" {
-				continue
-			}
-			if _, ok := seen[m.ID]; !ok {
-				seen[m.ID] = map[string]any{
-					"id":       m.ID,
-					"object":   "model",
-					"created":  n.LastSeen.Unix(),
-					"owned_by": "meownet",
-				}
+			if m.Status == "running" {
+				add(m.ID, n.LastSeen.Unix())
 			}
 		}
 	}
@@ -1019,6 +1027,10 @@ func (s *Server) pickNodeForModel(modelID string) *protocol.NodeRecord {
 			if n.ActiveModel != "" {
 				candidates = append(candidates, n)
 			}
+			continue
+		}
+		if n.ActiveModel == modelID {
+			candidates = append(candidates, n)
 			continue
 		}
 		for _, m := range n.Models {

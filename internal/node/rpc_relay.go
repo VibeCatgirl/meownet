@@ -18,48 +18,55 @@ import (
 	"time"
 )
 
-const rpcRelayReadyByte byte = 0x01
+const (
+	rpcRelayReadyByte byte = 0x01
+	// Keep multiple standby relay slots ready (coordinator caps at 4 per node)
+	// so rapid back-to-back llama-server startup probes do not race with 503.
+	rpcRelayStandbySlots = 3
+)
 
 func (a *App) startRPCRelayWorkerLoop(ctx context.Context) {
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			default:
-			}
-			rpcSt := a.rt.RPCStatus()
-			a.mu.RLock()
-			connected := a.state.Connected
-			coordURL := a.state.CoordinatorURL
-			nodeID := a.state.NodeID
-			token := a.state.Token
-			a.mu.RUnlock()
-
-			if !rpcSt.Running || !connected || coordURL == "" || nodeID == "" || token == "" {
+	for i := 0; i < rpcRelayStandbySlots; i++ {
+		go func() {
+			for {
 				select {
 				case <-ctx.Done():
 					return
-				case <-time.After(3 * time.Second):
+				default:
 				}
-				continue
-			}
+				rpcSt := a.rt.RPCStatus()
+				a.mu.RLock()
+				connected := a.state.Connected
+				coordURL := a.state.CoordinatorURL
+				nodeID := a.state.NodeID
+				token := a.state.Token
+				a.mu.RUnlock()
 
-			localRPCAddr := fmt.Sprintf("127.0.0.1:%d", rpcSt.Port)
-			if err := a.serveOneRelayWaiter(ctx, coordURL, nodeID, token, localRPCAddr); err != nil {
-				// Coordinator cleanly closes idle standby slots every 10 minutes; reconnect quietly.
-				if errors.Is(err, io.EOF) {
+				if !rpcSt.Running || !connected || coordURL == "" || nodeID == "" || token == "" {
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(3 * time.Second):
+					}
 					continue
 				}
-				log.Printf("[node] rpc relay worker retry in 4s: %v", err)
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(4 * time.Second):
+
+				localRPCAddr := fmt.Sprintf("127.0.0.1:%d", rpcSt.Port)
+				if err := a.serveOneRelayWaiter(ctx, coordURL, nodeID, token, localRPCAddr); err != nil {
+					// Coordinator cleanly closes idle standby slots every 10 minutes; reconnect quietly.
+					if errors.Is(err, io.EOF) {
+						continue
+					}
+					log.Printf("[node] rpc relay worker retry in 4s: %v", err)
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(4 * time.Second):
+					}
 				}
 			}
-		}
-	}()
+		}()
+	}
 }
 
 func (a *App) dialRelayUpgrade(coordURL, pathAndQuery, bearerToken string) (net.Conn, *bufio.Reader, error) {

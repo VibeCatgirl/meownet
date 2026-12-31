@@ -38,6 +38,9 @@ func FindRPCBinary() string {
 		}
 		for _, c := range candidates {
 			if st, err := os.Stat(c); err == nil && !st.IsDir() {
+				if abs, absErr := filepath.Abs(c); absErr == nil {
+					return abs
+				}
 				return c
 			}
 		}

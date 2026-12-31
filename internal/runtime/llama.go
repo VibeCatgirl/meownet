@@ -452,6 +452,9 @@ func detectEngine() (string, string) {
 	for _, dir := range localDirs {
 		p := filepath.Join(dir, name)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			if abs, absErr := filepath.Abs(p); absErr == nil {
+				return "llama-server", abs
+			}
 			return "llama-server", p
 		}
 	}
