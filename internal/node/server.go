@@ -74,12 +74,12 @@ type App struct {
 	rt        *runtime.Manager
 	lan       *lan.Service
 
-	mu          sync.RWMutex
-	state       nodeState
-	hw          protocol.HardwareInfo
-	hwUpdatedAt time.Time
-	downloads   map[string]*protocol.DownloadProgress
-	cancels   map[string]context.CancelFunc
+	mu             sync.RWMutex
+	state          nodeState
+	hw             protocol.HardwareInfo
+	hwUpdatedAt    time.Time
+	downloads      map[string]*protocol.DownloadProgress
+	cancels        map[string]context.CancelFunc
 	hbCancel       context.CancelFunc
 	relayListeners []net.Listener
 	lastErr        string
@@ -996,6 +996,27 @@ func (a *App) handleRuntimeStart(w http.ResponseWriter, r *http.Request) {
 	st, err := a.rt.StartWithRPC(req.ModelID, req.Path, req.Port, rpcList)
 	a.mu.Lock()
 	if st.Running {
+		found := false
+		for _, m := range a.state.Models {
+			if m.ID == req.ModelID {
+				found = true
+				break
+			}
+		}
+		if !found && req.ModelID != "" {
+			var sizeBytes int64
+			if fi, statErr := os.Stat(req.Path); statErr == nil {
+				sizeBytes = fi.Size()
+			}
+			a.upsertModelLocked(protocol.ModelInfo{
+				ID:        req.ModelID,
+				Filename:  filepath.Base(req.Path),
+				Format:    "gguf",
+				SizeBytes: sizeBytes,
+				LocalPath: req.Path,
+				Status:    "ready",
+			})
+		}
 		a.setModelStatusLocked(req.ModelID, "running", st.Port, st.BackendURL)
 	}
 	if err != nil {
