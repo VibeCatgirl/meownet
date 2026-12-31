@@ -46,7 +46,7 @@ func (a *App) startRPCRelayWorkerLoop(ctx context.Context) {
 					select {
 					case <-ctx.Done():
 						return
-					case <-time.After(3 * time.Second):
+					case <-time.After(500 * time.Millisecond):
 					}
 					continue
 				}
