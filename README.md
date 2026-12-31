@@ -5,7 +5,7 @@ Distributed **GGUF** LLM inference network built in Go around `llama.cpp` (`llam
 ## Architecture
 
 - **Coordinator (`cmd/coordinator`)**: HTTPS/HTTP server managing node registration, Root CA & TLS certificates, CPU/RAM proof-of-capability challenges, trust scoring, OpenAI API routing (`/v1/models`, `/v1/chat/completions`), RPC worker discovery, TCP relay pairing, audit log, and admin web dashboard.
-- **Node (`cmd/node`)**: Local agent with web UI (`http://127.0.0.1:8787`), hardware telemetry (CPU / GPU / RAM), auto-download & startup of `llama-server` (Vulkan / CUDA / CPU), adaptive context sizing (`4096`–`32768`), automatic `.gguf` discovery/pruning, one-click model file deletion, local `ggml-rpc-server` worker (`:50052`), OpenAI-compatible streaming proxy, and one-click OpenCode integration.
+- **Node (`cmd/node`)**: Local agent with web UI (`http://127.0.0.1:8787`), hardware telemetry (CPU / GPU / RAM), zero-config **LAN discovery** (`UDP :45892`), auto-download & startup of `llama-server` (Vulkan / CUDA / CPU), adaptive context sizing (`4096`–`32768`), automatic `.gguf` discovery/pruning, one-click model file deletion, local `ggml-rpc-server` worker (`:50052`), OpenAI-compatible streaming proxy, and one-click OpenCode integration.
 - **Format**: **GGUF only** (including split shards `-00001-of-NNNNN.gguf`). Non-GGUF formats such as `safetensors` are intentionally not supported.
 
 ## Features
@@ -15,11 +15,12 @@ Distributed **GGUF** LLM inference network built in Go around `llama.cpp` (`llam
   - Coordinator connection bar and live active-inference panel (model, engine, context size, local `/v1` endpoint copy, Stop button).
   - Clickable **CPU / GPU / RAM** circular gauges with cluster peer breakdown.
   - **Мои модели**: local model management, automatic discovery of `.gguf` files dropped into the models folder, pruning of deleted files, and one-click deletion directly from the model row or **Файлы моделей на диске**.
-  - **Диагностика и настройки**: OpenCode config sync (`~/.config/opencode/opencode.json`), optional CUDA Toolkit path override (`CUDA_PATH`, `PATH`, `LD_LIBRARY_PATH`), and built-in **Тест сети** (`/api/network/test`).
+  - **Диагностика и настройки**: OpenCode config sync (`~/.config/opencode/opencode.json`), optional CUDA Toolkit path override (`CUDA_PATH`, `PATH`, `LD_LIBRARY_PATH`), **Локальная сеть (LAN, прямой RPC)** peer list, and built-in **Тест сети** (`/api/network/test`).
+- **Zero-config LAN discovery (`internal/lan`)**: broadcasts node presence every 3s over UDP `:45892` (auto-pruned after 15s, peer IP taken from UDP source address so VPN/TUN interfaces don't mask the real Wi-Fi/LAN IP). Works completely without a coordinator.
 - Automatic `llama-server` download and GPU backend detection (`vulkan`, `cuda`, `cpu`).
 - Split-GGUF support (always starts from shard `00001` and captures `stderr` tail on crash).
 - Local OpenAI-compatible proxy (`/v1/models`, `/v1/chat/completions`) with SSE streaming (`ResponseHeaderTimeout: 5m`, no hard 120s stream cutoff).
-- Direct-first `ggml-rpc` networking with coordinator TCP relay fallback when a model exceeds 80% of local VRAM.
+- RPC priority order: (1) direct LAN peers (`<1 ms` RTT, zero coordinator traffic), (2) direct TCP to coordinator-advertised peers, (3) coordinator TCP relay fallback when a model exceeds 80% of local VRAM.
 - Works on Windows (`amd64`), Linux (`amd64`, `arm64` / Android), and macOS (`arm64`).
 
 ### Coordinator (`cmd/coordinator`)
@@ -102,7 +103,7 @@ meownet-ctl logs                   Show recent coordinator journal logs
 - **Admin**: `POST /api/admin/login`, `POST /api/admin/logout`, `GET /api/admin/me`, `GET /api/admin/nodes`, `POST /api/admin/nodes/{id}/{ban,unban,challenge}`, `GET /api/admin/certs`, `POST /api/admin/certs/renew-server`, `POST /api/admin/certs/{serial}/revoke`, `GET /api/admin/audit`
 
 ### Node (local)
-- `GET /api/status`, `GET /api/cluster`, `GET /api/rpc/workers`
+- `GET /api/status`, `GET /api/cluster`, `GET /api/lan/peers`, `GET /api/rpc/workers`
 - `GET /api/models/disk`, `DELETE /api/models/disk`
 - `POST /api/runtime/start`, `POST /api/runtime/stop`, `POST /api/runtime/rpc/start`, `POST /api/runtime/rpc/stop`
 - `POST /api/coordinator/connect`, `POST /api/coordinator/disconnect`
@@ -118,6 +119,7 @@ Be aware of the exact guarantees implemented today:
 - **Certificate revocation**: `POST /api/admin/certs/{serial}/revoke` records revocation in the registry and audit log only. **mTLS is not enabled** (there is no CRL/OCSP check and `node.crt` is not verified during TLS handshakes). To actually disconnect and block a node, use **ban** (`POST /api/admin/nodes/{id}/ban`), which sets `status = "banned"` and blocks heartbeat, jobs, relay, and `/v1/*` routing.
 - **Anti-fraud**: CPU (`120,000` SHA-256 iterations) and RAM (page-stride allocation + checksum) are cryptographically verified and signed with the node's ECDSA key. **GPU compute is not cryptographically verified** (`GPUVerified` is always `false`).
 - **Admin authentication**: Auto-generated `admin.token` has 192 bits of entropy (48 hex chars) and is compared with `subtle.ConstantTimeCompare`, but `/api/admin/login` currently has no per-IP rate limiting or 2FA.
+- **LAN discovery**: UDP `:45892` beacons are unsigned plaintext JSON intended for trusted home/office networks. Any device on the same subnet sending a valid JSON packet with a `node_id` will appear in the LAN peer list.
 - **NAT job queue streaming**: When routing `/v1/chat/completions` through the coordinator's long-poll reverse tunnel (no direct `EndpointURL`), responses are returned as a single JSON payload instead of SSE streaming.
 
 ## Build & Test

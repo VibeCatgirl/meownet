@@ -23,6 +23,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,6 +31,7 @@ import (
 	"meownet/internal/antifraud"
 	"meownet/internal/hardware"
 	"meownet/internal/huggingface"
+	"meownet/internal/lan"
 	"meownet/internal/protocol"
 	"meownet/internal/runtime"
 )
@@ -70,6 +72,7 @@ type App struct {
 	pubKeyPEM string
 	hf        *huggingface.Client
 	rt        *runtime.Manager
+	lan       *lan.Service
 
 	mu          sync.RWMutex
 	state       nodeState
@@ -142,6 +145,7 @@ func NewApp(cfg Config) (*App, error) {
 	if a.state.CUDAPath != "" {
 		a.rt.SetCUDAPath(a.state.CUDAPath)
 	}
+	a.lan = lan.NewService(a.state.NodeID, lan.DefaultPort, a.localLANPeer)
 	a.saveState()
 
 	return a, nil
@@ -152,6 +156,7 @@ func (a *App) Run(ctx context.Context) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", a.handleStatus)
 	mux.HandleFunc("GET /api/cluster", a.handleCluster)
+	mux.HandleFunc("GET /api/lan/peers", a.handleLANPeers)
 	mux.HandleFunc("GET /api/models/search", a.handleSearchModels)
 	mux.HandleFunc("GET /api/models/files", a.handleModelFiles)
 	mux.HandleFunc("GET /api/models/disk", a.handleListDiskModels)
@@ -218,6 +223,7 @@ func (a *App) Run(ctx context.Context) error {
 			}
 		}()
 	}
+	a.lan.Start(ctx)
 	a.startRPCRelayWorkerLoop(ctx)
 	go a.syncOpenCodeIfConfigured()
 	if a.cfg.OpenBrowser {
@@ -438,6 +444,33 @@ func (a *App) handleNetworkTest(w http.ResponseWriter, r *http.Request) {
 		checks = append(checks, checkItem{Name: "Координатор", OK: false, Detail: "Адрес не указан"})
 	}
 
+	// Check direct LAN peers (works even without a coordinator).
+	if a.lan != nil {
+		lanPeers := a.lan.ListPeers()
+		tLAN := time.Now()
+		lanReachable := 0
+		for _, p := range lanPeers {
+			if !p.RPCActive || p.IP == "" || p.RPCPort <= 0 {
+				continue
+			}
+			addr := net.JoinHostPort(p.IP, strconv.Itoa(p.RPCPort))
+			if conn, dErr := net.DialTimeout("tcp", addr, 500*time.Millisecond); dErr == nil {
+				_ = conn.Close()
+				lanReachable++
+			}
+		}
+		lanDetail := "В локальной сети других нод пока не найдено"
+		if len(lanPeers) > 0 {
+			lanDetail = fmt.Sprintf("Найдено %d · прямой RPC TCP: %d", len(lanPeers), lanReachable)
+		}
+		checks = append(checks, checkItem{
+			Name:   "LAN-пиры (прямой TCP)",
+			OK:     len(lanPeers) == 0 || lanReachable > 0,
+			Ms:     time.Since(tLAN).Milliseconds(),
+			Detail: lanDetail,
+		})
+	}
+
 	rt := a.rt.Status()
 	if rt.Running && rt.BackendURL != "" {
 		payload, _ := json.Marshal(map[string]any{
@@ -542,12 +575,63 @@ func (a *App) handleStatus(w http.ResponseWriter, _ *http.Request) {
 	a.mu.RUnlock()
 
 	hw.RuntimeEngine = a.rt.EngineName()
+	var lanInfo map[string]any
+	if a.lan != nil {
+		lanInfo = map[string]any{
+			"listening": a.lan.Listening(),
+			"self_ip":   a.lan.LocalIP(),
+			"count":     len(a.lan.ListPeers()),
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"state":      st,
 		"hardware":   hw,
 		"runtime":    a.rt.Status(),
 		"rpc":        a.rt.RPCStatus(),
+		"lan":        lanInfo,
 		"last_error": lastErr,
+	})
+}
+
+func (a *App) localLANPeer() lan.Peer {
+	a.mu.RLock()
+	displayName := a.state.DisplayName
+	hw := a.hw
+	a.mu.RUnlock()
+	rpcSt := a.rt.RPCStatus()
+	rtSt := a.rt.Status()
+	httpPort := 8787
+	if _, portStr, err := net.SplitHostPort(a.cfg.ListenAddr); err == nil {
+		if p, convErr := fmt.Sscanf(portStr, "%d", &httpPort); p != 1 || convErr != nil {
+			httpPort = 8787
+		}
+	}
+	activeModel := ""
+	if rtSt.Running {
+		activeModel = rtSt.ModelID
+	}
+	return lan.Peer{
+		NodeID:      a.state.NodeID,
+		DisplayName: displayName,
+		HTTPPort:    httpPort,
+		RPCPort:     rpcSt.Port,
+		RPCActive:   rpcSt.Running,
+		CPUCores:    hw.CPUCores,
+		RAMTotalMB:  hw.RAMTotalMB,
+		VRAMTotalMB: hw.TotalVRAMMB,
+		ActiveModel: activeModel,
+	}
+}
+
+func (a *App) handleLANPeers(w http.ResponseWriter, _ *http.Request) {
+	if a.lan == nil {
+		writeJSON(w, http.StatusOK, map[string]any{"listening": false, "self_ip": "", "peers": []any{}})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"listening": a.lan.Listening(),
+		"self_ip":   a.lan.LocalIP(),
+		"peers":     a.lan.ListPeers(),
 	})
 }
 

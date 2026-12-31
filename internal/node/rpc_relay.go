@@ -156,9 +156,32 @@ func (a *App) serveOneRelayWaiter(ctx context.Context, coordURL, nodeID, token, 
 	return nil
 }
 
-// resolveRPCWorkersWithRelay tries direct TCP first (zero coordinator traffic)
-// and falls back to a local relay listener through the coordinator when allowRelay is true.
+// resolveRPCWorkersWithRelay checks direct LAN peers first (<1 ms RTT, no coordinator needed),
+// then coordinator RPC workers via direct TCP, and falls back to the coordinator relay when allowRelay is true.
 func (a *App) resolveRPCWorkersWithRelay(ctx context.Context, allowRelay bool) []string {
+	a.stopRelayListeners()
+
+	seen := make(map[string]bool)
+	addrs := make([]string, 0)
+	addAddr := func(addr string) {
+		if addr == "" || seen[addr] {
+			return
+		}
+		seen[addr] = true
+		addrs = append(addrs, addr)
+	}
+
+	// 1. Direct LAN peers (zero coordinator traffic, works completely offline).
+	if a.lan != nil {
+		for _, addr := range a.lan.RPCAddrs() {
+			if c, err := net.DialTimeout("tcp", addr, 400*time.Millisecond); err == nil {
+				_ = c.Close()
+				addAddr(addr)
+				log.Printf("[node] using direct LAN rpc worker %s", addr)
+			}
+		}
+	}
+
 	a.mu.RLock()
 	coordURL := a.state.CoordinatorURL
 	connected := a.state.Connected
@@ -166,17 +189,17 @@ func (a *App) resolveRPCWorkersWithRelay(ctx context.Context, allowRelay bool) [
 	selfToken := a.state.Token
 	a.mu.RUnlock()
 	if !connected || coordURL == "" {
-		return nil
+		return addrs
 	}
 
 	target := coordURL + "/api/rpc/workers?exclude=" + url.QueryEscape(selfID)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
-		return nil
+		return addrs
 	}
 	resp, err := a.coordClient().Do(req)
 	if err != nil {
-		return nil
+		return addrs
 	}
 	defer resp.Body.Close()
 
@@ -187,25 +210,25 @@ func (a *App) resolveRPCWorkersWithRelay(ctx context.Context, allowRelay bool) [
 		} `json:"workers"`
 	}
 	if err := readJSONBody(resp, &body); err != nil {
-		return nil
+		return addrs
 	}
 
-	a.stopRelayListeners()
-
-	addrs := make([]string, 0, len(body.Workers))
 	for _, wk := range body.Workers {
-		// Direct-first: zero coordinator bandwidth when LAN or port-forward works.
+		if seen[wk.RPCAddr] {
+			continue
+		}
+		// 2. Direct TCP via coordinator-advertised address.
 		if wk.RPCAddr != "" {
 			if c, err := net.DialTimeout("tcp", wk.RPCAddr, 500*time.Millisecond); err == nil {
 				_ = c.Close()
-				addrs = append(addrs, wk.RPCAddr)
+				addAddr(wk.RPCAddr)
 				continue
 			}
 		}
 		if !allowRelay {
 			continue
 		}
-		// Fallback: lightweight local TCP listener tunneled through coordinator.
+		// 3. Fallback: lightweight local TCP listener tunneled through coordinator.
 		ln, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			continue
@@ -236,7 +259,7 @@ func (a *App) resolveRPCWorkersWithRelay(ctx context.Context, allowRelay bool) [
 				}(localConn)
 			}
 		}(ln, workerID)
-		addrs = append(addrs, ln.Addr().String())
+		addAddr(ln.Addr().String())
 		log.Printf("[node] rpc relay listener %s -> node %s", ln.Addr().String(), workerID)
 	}
 	return addrs
