@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeowNet — Координатор</title>
+<style>
+  :root {
+    --bg: #0b0d11;
+    --surface: #12161d;
+    --surface-2: #171c25;
+    --surface-hover: #1d2430;
+    --border: #232a36;
+    --border-strong: #2f3848;
+    --text: #edf1f7;
+    --text-2: #b4becf;
+    --muted: #7f8ca3;
+    --accent: #6366f1;
+    --accent-hover: #5254e6;
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+
+  /* ===== LOGIN SCREEN ===== */
+  .login-screen {
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 16px;
+    background:
+      radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.14) 0%, rgba(11, 13, 17, 0) 52%),
+      var(--bg);
+  }
+  .login-card {
+    width: 100%; max-width: 390px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 26px 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .login-brand {
+    display: flex; align-items: center; gap: 11px; margin-bottom: 18px;
+  }
+  .login-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 16px;
+    box-shadow: 0 0 0 5px rgba(99, 102, 241, 0.15);
+  }
+  .login-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .login-sub { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  .field-label { display: block; font-size: 12px; font-weight: 500; color: var(--text-2); margin: 18px 0 7px; }
+  .pass-wrap { position: relative; display: flex; align-items: center; }
+  .pass-wrap input {
+    width: 100%; padding: 10px 42px 10px 12px; font-size: 13.5px;
+    background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    color: var(--text); outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .pass-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+  }
+  .eye-btn {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    background: transparent; border: none; color: var(--muted);
+    padding: 6px; border-radius: 6px; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .eye-btn:hover { color: var(--text); background: var(--surface-2); }
+  .login-opts {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 12px 0 18px; font-size: 12.5px; color: var(--muted);
+  }
+  .login-opts label { display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+  .login-opts input[type=checkbox] { accent-color: var(--accent); width: 14px; height: 14px; }
+  .login-submit { width: 100%; padding: 10px 16px; font-size: 13.5px; font-weight: 600; }
+  .login-err {
+    margin-top: 12px; padding: 9px 12px; border-radius: var(--radius-sm);
+    background: var(--red-soft); border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5; font-size: 12.5px;
+  }
+  .login-footer {
+    width: 100%; max-width: 390px;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 16px; padding: 0 4px;
+    font-size: 12px; color: var(--muted);
+  }
+  .login-footer a { color: var(--text-2); text-decoration: none; }
+  .login-footer a:hover { color: var(--text); text-decoration: underline; }
+
+  /* ===== HEADER & DASHBOARD ===== */
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 13, 17, 0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    max-width: 1220px; margin: 0 auto; padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 7px;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  }
+  .brand-sub { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .health-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .health-dot.off { background: var(--red); }
+
+  main { max-width: 1220px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .kpi {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 15px 17px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .kpi-val { font-size: 24px; font-weight: 600; margin-top: 6px; letter-spacing: -0.02em; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; margin: 0; color: var(--text); }
+
+  input[type=search], input[type=text], select, textarea {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 11px; border-radius: var(--radius-sm);
+    font-size: 13px; font-family: inherit; outline: none; transition: border-color .15s;
+  }
+  input[type=search]:focus, input[type=text]:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  input[type=search], input[type=text] { min-width: 210px; }
+  textarea { width: 100%; resize: vertical; }
+
+  button, a.btn {
+    cursor: pointer; border: 1px solid transparent; border-radius: var(--radius-sm);
+    padding: 8px 13px; font-size: 13px; font-weight: 500; font-family: inherit;
+    color: #fff; background: var(--accent); text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background .15s, border-color .15s, opacity .15s; white-space: nowrap;
+  }
+  button:hover:not(:disabled), a.btn:hover { background: var(--accent-hover); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.secondary, a.btn.secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+  button.secondary:hover:not(:disabled), a.btn.secondary:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+  button.ghost { background: transparent; color: var(--text-2); padding: 6px 10px; }
+  button.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  button.success { background: #16a34a; color: #fff; }
+  button.success:hover:not(:disabled) { background: #15803d; }
+  button.danger { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+  button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); }
+  button.sm, a.btn.sm { padding: 5px 10px; font-size: 12px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
+    border: 1px solid transparent;
+  }
+  .badge-ok { background: var(--green-soft); color: #86efac; }
+  .badge-warn { background: var(--amber-soft); color: #fcd34d; }
+  .badge-bad { background: var(--red-soft); color: #fca5a5; }
+  .badge-info { background: var(--cyan-soft); color: var(--cyan); }
+  .badge-neutral { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
+
+  .tabs-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap;
+  }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tab {
+    background: transparent; border: none; border-bottom: 2px solid transparent;
+    border-radius: 0; color: var(--muted); padding: 10px 14px; font-size: 13px; font-weight: 500;
+  }
+  .tab:hover { background: transparent; color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-count {
+    background: var(--surface-2); color: var(--text-2);
+    border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 600;
+  }
+
+  .pane { display: none; flex-direction: column; gap: 14px; }
+  .pane.active { display: flex; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+
+  .score-wrap { display: flex; align-items: center; gap: 8px; }
+  .score-bar { width: 54px; height: 5px; border-radius: 999px; background: var(--surface-hover); overflow: hidden; flex-shrink: 0; }
+  .score-fill { height: 100%; border-radius: 999px; }
+
+  .models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .mcard {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .code {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px 14px;
+    overflow-x: auto; font-size: 12px; color: var(--text-2);
+    white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+
+  .log { max-height: 460px; overflow: auto; }
+  .log-row {
+    display: grid; grid-template-columns: 78px 150px 108px 1fr;
+    gap: 10px; align-items: center;
+    padding: 9px 4px; border-bottom: 1px solid var(--border); font-size: 12.5px;
+  }
+  .log-row:last-child { border-bottom: none; }
+  @media (max-width: 720px) { .log-row { grid-template-columns: 1fr; gap: 4px; } }
+
+  .chat-out {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px; min-height: 96px;
+    white-space: pre-wrap; font-size: 13px; color: var(--text);
+  }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 70;
+    background: var(--surface-2); border: 1px solid var(--border-strong);
+    color: var(--text); padding: 10px 14px; border-radius: var(--radius-sm);
+    font-size: 13px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    display: none; max-width: 360px;
+  }
+  .toast.show { display: block; }
+  .toast.err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+  .toast.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+</style>
+</head>
+<body>
+
+<!-- ===== FULLSCREEN LOGIN ===== -->
+<div id="login-screen" class="login-screen hidden">
+  <form class="login-card" onsubmit="submitLogin(event)">
+    <div class="login-brand">
+      <div class="login-mark">M</div>
+      <div>
+        <h1 class="login-title">MeowNet</h1>
+        <p class="login-sub">Панель управления координатором</p>
+      </div>
+    </div>
+
+    <label class="field-label" for="admin-token">Токен администратора</label>
+    <div class="pass-wrap">
+      <input id="admin-token" type="password" placeholder="Вставьте Admin Bearer Token" autocomplete="current-password" required>
+      <button type="button" class="eye-btn" onclick="toggleTokenVis()" aria-label="Показать или скрыть токен">
+        <svg id="eye-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="login-opts">
+      <label><input id="remember-me" type="checkbox" checked> Запомнить на 7 дней</label>
+      <span class="num" id="login-online-hint">— нод онлайн</span>
+    </div>
+
+    <button type="submit" class="login-submit" id="btn-login">Войти в панель</button>
+    <div id="login-err" class="login-err hidden"></div>
+  </form>
+
+  <div class="login-footer">
+    <span class="row" style="gap:7px">
+      <span class="health-dot" id="login-dot"></span>
+      <span id="login-health-text">Проверка сервера…</span>
+    </span>
+    <a href="/ca.crt">Скачать CA (.crt)</a>
+  </div>
+</div>
+
+<!-- ===== AUTHENTICATED DASHBOARD ===== -->
+<div id="app-screen" class="hidden">
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <span>MeowNet</span>
+        <span class="brand-sub">/ Координатор</span>
+        <span class="health-dot" id="health-dot" title="Статус сервера"></span>
+      </div>
+      <div class="row">
+        <span class="badge badge-neutral num" id="tls-badge">TLS: —</span>
+        <a class="btn secondary sm" href="/ca.crt">CA (.crt)</a>
+        <button class="secondary sm" onclick="refreshAll()">Обновить</button>
+        <span class="badge badge-ok">Admin</span>
+        <button class="ghost sm" onclick="logoutAdmin()">Выйти</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Нод онлайн</div>
+        <div class="kpi-val num" id="k-online">0</div>
+        <div class="kpi-sub num" id="k-total">Всего: 0 · Проверено: 0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Мощность сети</div>
+        <div class="kpi-val num" id="k-cpu">0 ядер</div>
+        <div class="kpi-sub num" id="k-mem">0.0 GB RAM · 0.0 GB VRAM</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Моделей в сети</div>
+        <div class="kpi-val num" id="k-models">0</div>
+        <div class="kpi-sub">Готовы к запросам</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Безопасность / Релей</div>
+        <div class="kpi-val num" id="k-sec">Чисто</div>
+        <div class="kpi-sub num" id="k-flags">Флаги: 0 · Бан: 0</div>
+        <div class="kpi-sub num" id="k-relay">Relay: 0 wait · 0 B</div>
+      </div>
+    </section>
+
+    <div class="tabs-bar">
+      <nav class="tabs">
+        <button class="tab active" data-tab="nodes" onclick="switchTab('nodes')">
+          Ноды <span class="tab-count num" id="tab-nodes-count">0</span>
+        </button>
+        <button class="tab" data-tab="models" onclick="switchTab('models')">Модели</button>
+        <button class="tab" data-tab="certs" onclick="switchTab('certs')">Сертификаты</button>
+        <button class="tab" data-tab="audit" onclick="switchTab('audit')">Аудит</button>
+        <button class="tab" data-tab="playground" onclick="switchTab('playground')">Тест API</button>
+      </nav>
+    </div>
+
+    <!-- NODES -->
+    <section class="pane active" id="pane-nodes">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:12px">
+          <div class="row">
+            <input id="node-search" type="search" placeholder="Поиск по имени, IP, GPU или модели…" oninput="renderNodes()">
+            <select id="node-filter" onchange="renderNodes()">
+              <option value="all">Все статусы</option>
+              <option value="online">Онлайн</option>
+              <option value="verified">Проверенные</option>
+              <option value="flagged">С флагами</option>
+              <option value="banned">Забаненные</option>
+            </select>
+          </div>
+          <span class="small muted num" id="nodes-count">—</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Нода</th>
+                <th>Ресурсы</th>
+                <th>Модели</th>
+                <th>Доверие</th>
+                <th>Статус</th>
+                <th>Активность</th>
+                <th style="text-align:right">Действия</th>
+              </tr>
+            </thead>
+            <tbody id="nodes-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MODELS -->
+    <section class="pane" id="pane-models">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:12px">
+          <h2 class="card-title">Активные модели</h2>
+        </div>
+        <div class="models-grid" id="models-grid">
+          <div class="small muted">Пока ни одна онлайн-нода не запустила модель</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px">
+          <h2 class="card-title">OpenAI-совместимый API</h2>
+          <button class="secondary sm" onclick="copySnippet()">Копировать</button>
+        </div>
+        <div class="code" id="api-snippet"></div>
+      </div>
+    </section>
+
+    <!-- CERTS -->
+    <section class="pane" id="pane-certs">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <h2 class="card-title">TLS-сертификат координатора</h2>
+            <div id="server-cert-info" class="small muted" style="margin-top:4px">—</div>
+          </div>
+          <button class="success sm" onclick="renewServerCert()">Обновить TLS</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px">
+          <h2 class="card-title">Выданные сертификаты</h2>
+          <select id="cert-filter" onchange="renderCerts()">
+            <option value="active">Только активные</option>
+            <option value="all">Все (включая отозванные)</option>
+            <option value="revoked">Только отозванные</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Тип</th><th>Серийный номер</th><th>Субъект</th><th>Истекает</th><th>Продлений</th><th>Статус</th><th style="text-align:right">Действие</th></tr>
+            </thead>
+            <tbody id="certs-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUDIT -->
+    <section class="pane" id="pane-audit">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:12px">
+          <h2 class="card-title">Журнал событий</h2>
+          <select id="audit-filter" onchange="renderAudit()">
+            <option value="all">Все уровни</option>
+            <option value="critical">Critical</option>
+            <option value="warn">Warn</option>
+            <option value="info">Info</option>
+          </select>
+        </div>
+        <div class="log" id="audit-body"></div>
+      </div>
+    </section>
+
+    <!-- PLAYGROUND -->
+    <section class="pane" id="pane-playground">
+      <div class="card">
+        <h2 class="card-title" style="margin-bottom:12px">Проверка маршрутизации /v1/chat/completions</h2>
+        <div class="row" style="margin-bottom:10px">
+          <input id="pg-model" type="text" list="pg-models-list" placeholder="ID модели (например Qwen/Qwen2.5-1.5B-Instruct-GGUF)" style="flex:1">
+          <datalist id="pg-models-list"></datalist>
+          <button id="btn-send-chat" onclick="sendChat()">Отправить</button>
+        </div>
+        <textarea id="pg-prompt" rows="3" placeholder="Введите тестовый запрос…">Привет! Назови свою модель одним предложением.</textarea>
+        <div class="chat-out" id="pg-out" style="margin-top:10px">Ответ появится здесь…</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let isAuthed = false;
+let allNodes = [];
+let allAudit = [];
+let allCerts = [];
+let allClusters = [];
+let serverCert = null;
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function toast(msg, kind = '') {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = 'toast'; }, 3200);
+}
+
+function showScreen(authed) {
+  isAuthed = authed;
+  $('login-screen').classList.toggle('hidden', authed);
+  $('app-screen').classList.toggle('hidden', !authed);
+  if (!authed) {
+    setTimeout(() => $('admin-token').focus(), 40);
+  }
+}
+
+function toggleTokenVis() {
+  const inp = $('admin-token');
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  $('eye-icon').innerHTML = show
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+}
+
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  const r = await fetch(path, { ...opts, headers, credentials: 'same-origin' });
+  if (r.status === 401) {
+    showScreen(false);
+    throw new Error('Требуется вход администратора');
+  }
+  if (!r.ok) {
+    const txt = await r.text();
+    throw new Error(txt || r.statusText);
+  }
+  return r.json();
+}
+
+function daysLeft(iso) {
+  if (!iso) return 0;
+  return Math.max(0, Math.ceil((new Date(iso) - Date.now()) / 86400000));
+}
+
+function timeAgo(iso) {
+  if (!iso) return '—';
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(iso)) / 1000));
+  if (sec < 60) return sec + 'с назад';
+  if (sec < 3600) return Math.floor(sec / 60) + 'м назад';
+  return Math.floor(sec / 3600) + 'ч назад';
+}
+
+function isOnline(n) {
+  if (!n.last_seen || n.status === 'banned') return false;
+  return (Date.now() - new Date(n.last_seen)) <= 120000;
+}
+
+function statusBadge(s) {
+  if (s === 'verified') return '<span class="badge badge-ok">verified</span>';
+  if (s === 'banned') return '<span class="badge badge-bad">banned</span>';
+  if (s === 'flagged') return '<span class="badge badge-bad">flagged</span>';
+  return `<span class="badge badge-warn">${esc(s || 'pending')}</span>`;
+}
+
+async function loadPublic() {
+  try {
+    const [s, cl] = await Promise.all([
+      fetch('/api/stats').then(r => r.json()),
+      fetch('/api/cluster').then(r => r.json()).catch(() => ({ clusters: [] }))
+    ]);
+    allClusters = cl.clusters || [];
+    $('health-dot').className = 'health-dot';
+    $('login-dot').className = 'health-dot';
+    $('login-health-text').textContent = 'Сервер онлайн';
+    $('login-online-hint').textContent = `${s.nodes_online ?? 0} нод онлайн`;
+
+    $('k-online').textContent = s.nodes_online ?? 0;
+    $('k-total').textContent = `Всего: ${s.nodes_total ?? 0} · Проверено: ${s.nodes_verified ?? 0}`;
+    $('k-cpu').textContent = `${s.cpu_cores_total ?? 0} ядер`;
+    $('k-mem').textContent = `${(s.ram_gb_total ?? 0).toFixed(1)} GB RAM · ${(s.vram_gb_total ?? 0).toFixed(1)} GB VRAM`;
+    const models = s.available_models || {};
+    $('k-models').textContent = Object.keys(models).length;
+
+    const flagged = s.nodes_flagged ?? 0;
+    const banned = s.nodes_banned ?? 0;
+    $('k-sec').textContent = (flagged + banned) > 0 ? `${flagged + banned} алертов` : 'Чисто';
+    $('k-sec').style.color = (flagged + banned) > 0 ? '#fca5a5' : '#86efac';
+    $('k-flags').textContent = `Флаги: ${flagged} · Бан: ${banned}`;
+    const rb = s.relay_bytes_total || 0;
+    const rbStr = rb >= 1048576 ? (rb / 1048576).toFixed(1) + ' MB' : rb >= 1024 ? (rb / 1024).toFixed(1) + ' KB' : rb + ' B';
+    $('k-relay').textContent = `Relay: ${s.relay_standby_workers || 0} wait · ${s.relay_active_tunnels || 0} act · ${rbStr}`;
+
+    if (s.server_cert && s.server_cert.expires_at) {
+      const d = daysLeft(s.server_cert.expires_at);
+      $('tls-badge').textContent = `TLS: ${d} дн.`;
+      $('tls-badge').className = 'badge num ' + (d > 14 ? 'badge-ok' : 'badge-warn');
+    }
+    renderModels(models);
+  } catch {
+    $('health-dot').className = 'health-dot off';
+    $('login-dot').className = 'health-dot off';
+    $('login-health-text').textContent = 'Нет связи с сервером';
+  }
+}
+
+function renderModels(modelMap) {
+  const entries = Object.entries(modelMap || {});
+  const origin = location.origin;
+  $('api-snippet').textContent =
+`curl ${origin}/v1/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${entries[0]?.[0] || 'Qwen/Qwen2.5-1.5B-Instruct-GGUF'}",
+    "messages": [{"role": "user", "content": "Привет!"}]
+  }'`;
+
+  $('pg-models-list').innerHTML = entries.map(([id]) => `<option value="${esc(id)}"></option>`).join('');
+  if (!$('pg-model').value && entries.length) $('pg-model').value = entries[0][0];
+
+  if (!entries.length) {
+    $('models-grid').innerHTML = '<div class="small muted">Пока ни одна онлайн-нода не запустила модель</div>';
+    return;
+  }
+  const byModel = Object.fromEntries((allClusters || []).map(c => [c.model_id, c]));
+  $('models-grid').innerHTML = entries.map(([id, count]) => {
+    const g = byModel[id];
+    const peersHtml = g && (g.nodes || []).length
+      ? g.nodes.map(n => {
+          const pct = Math.min(100, Math.max(0, n.ram_used_pct || 0));
+          const col = pct >= 88 ? '#ef4444' : pct >= 70 ? '#f59e0b' : '#22c55e';
+          const cPct = Math.min(100, Math.max(0, n.cpu_load_pct || 0));
+          const gPct = Math.min(100, Math.max(0, n.gpu_util_pct || 0));
+          const hasGPU = (n.gpus || []).length > 0 || (n.vram_total_mb || 0) > 0;
+          return `<div style="padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:var(--surface)">
+            <div class="row-between small">
+              <span class="row" style="gap:6px"><strong>${esc(n.display_name || n.node_id)}</strong>${n.rpc_active ? '<span class="badge badge-info">RPC</span>' : ''}</span>
+              <span class="muted num">CPU ${cPct.toFixed(0)}%${hasGPU ? ` · GPU ${gPct.toFixed(0)}%` : ''} · RAM ${pct.toFixed(0)}%${n.latency_ms ? ' · ' + n.latency_ms + 'ms' : ''}</span>
+            </div>
+            <div class="score-bar" style="width:100%;margin-top:5px"><div class="score-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>
+          </div>`;
+        }).join('')
+      : '';
+    const clusterMeta = g
+      ? `<div class="small muted num">${g.nodes_online} нод вместе · ${g.total_cpu_cores} CPU · ${(g.total_ram_gb || 0).toFixed(1)} GB RAM · ${(g.total_vram_gb || 0).toFixed(1)} GB VRAM · ${g.total_requests || 0} запр.${g.avg_latency_ms ? ' · ~' + g.avg_latency_ms + ' ms' : ''}</div>`
+      : `<div class="small muted num">Онлайн провайдеров: <strong style="color:#86efac">${count}</strong></div>`;
+    return `
+    <div class="mcard">
+      <div class="row-between" style="gap:8px;align-items:flex-start">
+        <div style="font-weight:600;word-break:break-word">${esc(id)}</div>
+        <span class="badge badge-ok num">${count}</span>
+      </div>
+      ${clusterMeta}
+      ${peersHtml ? `<div style="display:flex;flex-direction:column;gap:6px">${peersHtml}</div>` : ''}
+      <button class="secondary sm" style="margin-top:auto" data-model="${esc(id)}" onclick="testModel(this.dataset.model)">Тестировать</button>
+    </div>`;
+  }).join('');
+}
+
+function testModel(id) {
+  $('pg-model').value = id;
+  switchTab('playground');
+}
+
+async function copySnippet() {
+  try {
+    await navigator.clipboard.writeText($('api-snippet').textContent);
+    toast('Скопировано', 'ok');
+  } catch {
+    toast('Не удалось скопировать', 'err');
+  }
+}
+
+async function submitLogin(e) {
+  e.preventDefault();
+  const btn = $('btn-login');
+  const errEl = $('login-err');
+  const token = $('admin-token').value.trim();
+  const remember = $('remember-me').checked;
+
+  errEl.classList.add('hidden');
+  if (!token) {
+    errEl.textContent = 'Введите токен администратора';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Проверка…';
+  try {
+    const r = await fetch('/api/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ token, remember })
+    });
+    if (!r.ok) {
+      errEl.textContent = 'Неверный токен администратора';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    $('admin-token').value = '';
+    showScreen(true);
+    await refreshAll();
+    toast('Вход выполнен', 'ok');
+  } catch {
+    errEl.textContent = 'Ошибка соединения с сервером';
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Войти в панель';
+  }
+}
+
+async function logoutAdmin() {
+  try {
+    await fetch('/api/admin/logout', { method: 'POST', credentials: 'same-origin' });
+  } catch {}
+  allNodes = [];
+  allAudit = [];
+  allCerts = [];
+  serverCert = null;
+  showScreen(false);
+}
+
+async function loadAdmin() {
+  const [nodesRes, certsRes, auditRes] = await Promise.all([
+    api('/api/admin/nodes'),
+    api('/api/admin/certs'),
+    api('/api/admin/audit')
+  ]);
+  allNodes = nodesRes.nodes || [];
+  allAudit = auditRes.events || [];
+  allCerts = certsRes.certs || [];
+  serverCert = certsRes.server || null;
+  $('tab-nodes-count').textContent = allNodes.length;
+  renderNodes();
+  renderCerts();
+  renderAudit();
+}
+
+function renderNodes() {
+  const q = ($('node-search').value || '').toLowerCase().trim();
+  const f = $('node-filter').value;
+  const filtered = allNodes.filter(n => {
+    if (f === 'online' && !isOnline(n)) return false;
+    if (f !== 'all' && f !== 'online' && n.status !== f) return false;
+    if (q) {
+      const hay = JSON.stringify([n.display_name, n.node_id, n.ip, n.hardware?.cpu_model, n.hardware?.gpus, n.models]).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  $('nodes-count').textContent = `${filtered.length} из ${allNodes.length}`;
+  if (!filtered.length) {
+    $('nodes-body').innerHTML = '<tr><td colspan="7" class="small muted" style="padding:20px 12px;text-align:center">Ноды не найдены</td></tr>';
+    return;
+  }
+  $('nodes-body').innerHTML = filtered.map(n => {
+    const hw = n.hardware || {};
+    const gpus = (hw.gpus || []).map(g => `${g.name} (${((g.vram_used_mb || 0) / 1024).toFixed(1)}/${((g.vram_mb || 0) / 1024).toFixed(0)}G)`).join(', ') || 'CPU';
+    const ramTotal = hw.ram_total_mb || 0;
+    const ramFree = hw.ram_free_mb || 0;
+    const ramUsed = ramTotal > ramFree ? (ramTotal - ramFree) : 0;
+    const ramPct = ramTotal > 0 ? Math.min(100, Math.max(0, (ramUsed / ramTotal) * 100)) : 0;
+    const ramColor = ramPct >= 88 ? '#ef4444' : ramPct >= 70 ? '#f59e0b' : '#22c55e';
+    const cpuPct = Math.min(100, Math.max(0, hw.cpu_load_pct || 0));
+    const gpuPct = Math.min(100, Math.max(0, hw.gpu_util_pct || 0));
+    const hasGPU = (hw.gpus || []).length > 0;
+    const models = (n.models || []).map(m =>
+      `<div>${esc(m.id)} <span class="badge ${m.status === 'running' ? 'badge-ok' : 'badge-neutral'}">${esc(m.status)}</span></div>`
+    ).join('') || '<span class="muted">—</span>';
+    const score = n.trust_score ?? 0;
+    const scoreColor = score >= 75 ? '#22c55e' : score >= 50 ? '#f59e0b' : '#ef4444';
+    const flags = (n.fraud_flags || []).map(fl => `<span class="badge badge-bad">${esc(fl)}</span>`).join(' ');
+    const online = isOnline(n);
+    const idAttr = esc(n.node_id);
+    const btns = n.status === 'banned'
+      ? `<button class="secondary sm" data-id="${idAttr}" onclick="nodeAct(this.dataset.id,'unban')">Разбан</button>`
+      : `<button class="secondary sm" data-id="${idAttr}" onclick="nodeAct(this.dataset.id,'challenge')">Проверить</button> <button class="danger sm" data-id="${idAttr}" onclick="nodeAct(this.dataset.id,'ban')">Бан</button>`;
+
+    return `<tr>
+      <td title="ID: ${idAttr}">
+        <div class="row" style="gap:7px">
+          <span class="health-dot ${online ? '' : 'off'}"></span>
+          <strong>${esc(n.display_name || n.node_id)}</strong>
+          ${n.rpc_active ? `<span class="badge badge-info" title="${esc(n.rpc_addr || 'RPC')}">RPC</span>` : ''}
+        </div>
+        <div class="mono muted">${esc(n.ip || '—')} · ${esc(hw.os || '')}/${esc(hw.arch || '')}</div>
+      </td>
+      <td class="num">
+        <div>${hw.cpu_cores || 0} CPU (${cpuPct.toFixed(0)}%) · ${(ramTotal / 1024).toFixed(1)} GB RAM</div>
+        <div class="score-wrap" style="margin-top:4px">
+          <div class="score-bar" style="width:72px"><div class="score-fill" style="width:${ramPct.toFixed(1)}%;background:${ramColor}"></div></div>
+          <span class="small muted">RAM ${ramPct.toFixed(0)}%${hasGPU ? ` · GPU ${gpuPct.toFixed(0)}%` : ''}</span>
+        </div>
+        <div class="small muted">${esc(gpus)}</div>
+      </td>
+      <td class="small">${models}</td>
+      <td class="num">
+        <div class="score-wrap">
+          <div class="score-bar"><div class="score-fill" style="width:${score}%;background:${scoreColor}"></div></div>
+          <strong>${score}</strong>
+        </div>
+      </td>
+      <td>${statusBadge(n.status)}${flags ? `<div class="row" style="margin-top:4px;gap:4px">${flags}</div>` : ''}</td>
+      <td class="small muted num">${timeAgo(n.last_seen)}<br>${n.requests_served || 0} запр.${n.latency_ms ? ' · ' + n.latency_ms + ' ms' : ''}</td>
+      <td style="text-align:right"><div class="row" style="justify-content:flex-end;gap:6px">${btns}</div></td>
+    </tr>`;
+  }).join('');
+}
+
+function renderCerts() {
+  if (serverCert && serverCert.serial) {
+    $('server-cert-info').innerHTML =
+      `Serial: <span class="mono">${esc(serverCert.serial.slice(0, 20))}…</span> · Истекает ${new Date(serverCert.expires_at).toLocaleDateString()} (${daysLeft(serverCert.expires_at)} дн.) · Продлений: ${serverCert.renew_count || 0}`;
+  }
+  const f = $('cert-filter').value;
+  const rows = allCerts.filter(c => {
+    if (f === 'active') return !c.revoked;
+    if (f === 'revoked') return !!c.revoked;
+    return true;
+  });
+  $('certs-body').innerHTML = rows.map(c => {
+    const isCurrentServer = serverCert && c.serial === serverCert.serial;
+    const statusHtml = c.revoked
+      ? `<span class="badge badge-bad">${esc(c.revoke_reason === 'superseded' ? 'заменён' : 'revoked')}</span>`
+      : '<span class="badge badge-ok">active</span>';
+    const actionHtml = (c.revoked || c.kind === 'ca' || isCurrentServer)
+      ? '—'
+      : `<button class="danger sm" data-serial="${esc(c.serial)}" onclick="revokeCert(this.dataset.serial)">Отозвать</button>`;
+    return `<tr>
+      <td><span class="badge badge-info">${esc(c.kind)}</span></td>
+      <td class="mono muted" title="${esc(c.serial)}">${esc((c.serial || '').slice(0, 16))}…</td>
+      <td>${esc(c.subject)}</td>
+      <td class="num">${new Date(c.expires_at).toLocaleDateString()} <span class="small muted">(${daysLeft(c.expires_at)} дн.)</span></td>
+      <td class="num">${c.renew_count || 0}</td>
+      <td>${statusHtml}</td>
+      <td style="text-align:right">${actionHtml}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="small muted" style="padding:18px 12px">Нет сертификатов</td></tr>';
+}
+
+function renderAudit() {
+  const lvl = $('audit-filter').value;
+  const rows = allAudit.filter(ev => lvl === 'all' || ev.level === lvl);
+  $('audit-body').innerHTML = rows.map(ev => `<div class="log-row">
+    <span class="mono muted">${new Date(ev.time).toLocaleTimeString()}</span>
+    <span class="badge ${ev.level === 'critical' ? 'badge-bad' : ev.level === 'warn' ? 'badge-warn' : 'badge-ok'}">${esc(ev.type)}</span>
+    <span class="mono muted">${ev.node_id ? esc(ev.node_id.slice(0, 12)) : 'system'}</span>
+    <span>${esc(ev.message)}</span>
+  </div>`).join('') || '<div class="small muted">Записей нет</div>';
+}
+
+async function nodeAct(id, act) {
+  try {
+    await api(`/api/admin/nodes/${encodeURIComponent(id)}/${act}`, { method: 'POST' });
+    toast(`Выполнено: ${act}`, 'ok');
+    loadAdmin();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function revokeCert(serial) {
+  try {
+    await api(`/api/admin/certs/${encodeURIComponent(serial)}/revoke`, { method: 'POST' });
+    toast('Сертификат отозван', 'ok');
+    loadAdmin();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function renewServerCert() {
+  try {
+    await api('/api/admin/certs/renew-server', { method: 'POST' });
+    toast('TLS-сертификат обновлён', 'ok');
+    refreshAll();
+  } catch (e) {
+    toast(e.message, 'err');
+  }
+}
+
+async function sendChat() {
+  const btn = $('btn-send-chat');
+  const model = $('pg-model').value.trim();
+  const prompt = $('pg-prompt').value.trim();
+  btn.disabled = true;
+  $('pg-out').textContent = 'Отправка запроса…';
+  try {
+    const r = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] })
+    });
+    const txt = await r.text();
+    try {
+      const j = JSON.parse(txt);
+      $('pg-out').textContent = j.choices?.[0]?.message?.content || JSON.stringify(j, null, 2);
+    } catch {
+      $('pg-out').textContent = txt;
+    }
+  } catch (e) {
+    $('pg-out').textContent = 'Ошибка: ' + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function refreshAll() {
+  await loadPublic();
+  if (isAuthed) {
+    try {
+      await loadAdmin();
+    } catch {}
+  }
+}
+
+async function boot() {
+  await loadPublic();
+  try {
+    const r = await fetch('/api/admin/me', { credentials: 'same-origin' });
+    if (r.ok) {
+      showScreen(true);
+      await loadAdmin();
+    } else {
+      showScreen(false);
+    }
+  } catch {
+    showScreen(false);
+  }
+}
+
+boot();
+setInterval(refreshAll, 5000);
+</script>
+</body>
+</html>

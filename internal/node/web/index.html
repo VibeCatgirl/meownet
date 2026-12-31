@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeowNet — Панель ноды</title>
+<style>
+  :root {
+    --bg: #0b0d11;
+    --surface: #12161d;
+    --surface-2: #171c25;
+    --surface-hover: #1d2430;
+    --border: #232a36;
+    --border-strong: #2f3848;
+    --text: #edf1f7;
+    --text-2: #b4becf;
+    --muted: #7f8ca3;
+    --accent: #6366f1;
+    --accent-hover: #5254e6;
+    --green: #22c55e;
+    --green-soft: rgba(34, 197, 94, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --cyan: #22d3ee;
+    --cyan-soft: rgba(34, 211, 238, 0.14);
+    --radius: 14px;
+    --radius-sm: 9px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(11, 13, 17, 0.9);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-inner {
+    max-width: 1120px; margin: 0 auto; padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+  .brand-mark {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    display: grid; place-items: center; font-weight: 700; font-size: 13px;
+  }
+  .brand-sub { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  main {
+    max-width: 1120px; margin: 0 auto; padding: 20px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .card-title { font-size: 13px; font-weight: 600; margin: 0; color: var(--text); }
+
+  .top-grid {
+    display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px;
+  }
+  @media (max-width: 820px) {
+    .top-grid { grid-template-columns: 1fr; }
+  }
+
+  .coord-bar {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px;
+  }
+  .coord-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); flex-shrink: 0; }
+  .coord-dot.on { background: var(--green); box-shadow: 0 0 0 4px var(--green-soft); }
+  .panel-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+
+  .runtime-panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 16px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .runtime-panel.active {
+    border-color: rgba(34, 197, 94, 0.38);
+    background: linear-gradient(180deg, rgba(34, 197, 94, 0.06) 0%, var(--surface) 100%);
+  }
+  .runtime-name {
+    font-size: 14px; font-weight: 600; word-break: break-word;
+  }
+  .endpoint-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 7px; padding: 3px 8px; font-size: 12px; color: var(--text-2);
+  }
+
+  input[type=text], input[type=search], select {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: var(--radius-sm);
+    font-size: 13px; font-family: inherit; outline: none; transition: border-color .15s;
+  }
+  input[type=text], input[type=search] { flex: 1; min-width: 180px; }
+  input[type=text]:focus, input[type=search]:focus, select:focus { border-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
+
+  button {
+    cursor: pointer; border: 1px solid transparent; border-radius: var(--radius-sm);
+    padding: 8px 14px; font-size: 13px; font-weight: 500; font-family: inherit;
+    color: #fff; background: var(--accent);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    transition: background .15s, border-color .15s, opacity .15s; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  button.secondary { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+  button.secondary:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+  button.ghost { background: transparent; color: var(--text-2); padding: 6px 10px; }
+  button.ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  button.danger { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+  button.danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.24); }
+  button.success { background: #16a34a; color: #fff; }
+  button.success:hover:not(:disabled) { background: #15803d; }
+  button.sm { padding: 5px 10px; font-size: 12px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
+    border: 1px solid transparent;
+  }
+  .badge-ok { background: var(--green-soft); color: #86efac; }
+  .badge-warn { background: var(--amber-soft); color: #fcd34d; }
+  .badge-bad { background: var(--red-soft); color: #fca5a5; }
+  .badge-info { background: var(--cyan-soft); color: var(--cyan); }
+  .badge-neutral { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
+  .dot-sm { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* Clickable Resource Rings */
+  .rings-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  @media (max-width: 720px) { .rings-grid { grid-template-columns: 1fr; } }
+  .ring-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    display: flex; align-items: center; gap: 16px;
+    cursor: pointer; text-align: left; color: var(--text); width: 100%;
+    transition: border-color .15s, background .15s;
+  }
+  .ring-card:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  .ring-card.active { border-color: var(--accent); background: rgba(99, 102, 241, 0.08); }
+  .ring-svg { width: 78px; height: 78px; flex-shrink: 0; transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--surface-hover); stroke-width: 8; }
+  .ring-fg { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .35s ease, stroke .25s; }
+  .ring-fg.cpu { stroke: var(--accent); }
+  .ring-fg.gpu { stroke: var(--cyan); }
+  .ring-fg.ram { stroke: var(--green); }
+  .ring-fg.ram.warn { stroke: var(--amber); }
+  .ring-fg.ram.bad { stroke: var(--red); }
+  .ring-wrap { position: relative; width: 78px; height: 78px; flex-shrink: 0; }
+  .ring-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .ring-center-val { font-size: 15px; font-weight: 700; line-height: 1.1; }
+  .ring-center-unit { font-size: 10px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+  .ring-meta { min-width: 0; flex: 1; }
+  .ring-title { font-size: 14px; font-weight: 600; }
+  .ring-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ring-hint { font-size: 11px; color: var(--accent); margin-top: 6px; }
+
+  .detail-panel {
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: var(--radius); padding: 16px 18px;
+  }
+  .detail-item {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 11px 13px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--bg);
+  }
+  .detail-item + .detail-item { margin-top: 8px; }
+  .detail-item.me { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.04); }
+
+  .bar-track { height: 6px; border-radius: 999px; background: var(--surface-hover); overflow: hidden; margin: 8px 0 6px; }
+  .bar-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width .25s ease; }
+  .bar-fill.ok { background: var(--green); }
+  .bar-fill.warn { background: var(--amber); }
+  .bar-fill.bad { background: var(--red); }
+
+  .tabs-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap;
+  }
+  .tabs { display: flex; gap: 4px; }
+  .tab {
+    background: transparent; border: none; border-bottom: 2px solid transparent;
+    border-radius: 0; color: var(--muted); padding: 10px 14px; font-size: 13px; font-weight: 500;
+  }
+  .tab:hover { background: transparent; color: var(--text); }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+  .tab-count {
+    background: var(--surface-2); color: var(--text-2);
+    border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 600;
+  }
+  .pane { display: none; flex-direction: column; gap: 14px; }
+  .pane.active { display: flex; }
+
+  .list-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--bg);
+  }
+  .list-row + .list-row { margin-top: 8px; }
+  .list-row.running { border-color: rgba(34, 197, 94, 0.35); background: rgba(34, 197, 94, 0.04); }
+  .item-title { font-weight: 600; font-size: 13.5px; word-break: break-word; }
+  .item-sub { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+
+  .diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 780px) { .diag-grid { grid-template-columns: 1fr; } }
+
+  .progress-item { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+  .progress-item + .progress-item { margin-top: 8px; }
+
+  .empty-state {
+    text-align: center; padding: 28px 16px; color: var(--muted);
+    border: 1px dashed var(--border-strong); border-radius: var(--radius-sm);
+  }
+  .empty-state p { margin: 0 0 12px; font-size: 13px; }
+
+  .models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 14px; }
+  .mcard {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .mcard:hover { border-color: var(--border-strong); }
+  .mcard-title { font-weight: 600; font-size: 13.5px; word-break: break-word; }
+  .mcard-meta { font-size: 12px; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  .mcard-actions { display: flex; gap: 8px; margin-top: auto; }
+  .mcard-actions button:first-child { flex: 1; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .chip {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text-2);
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  }
+  .chip:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .alert-err {
+    padding: 9px 12px; border-radius: var(--radius-sm);
+    background: var(--red-soft); border: 1px solid rgba(239, 68, 68, 0.3);
+    color: #fca5a5; font-size: 12.5px;
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 14px; width: 100%; max-width: 620px; max-height: 84vh;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); gap: 12px; }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 600; word-break: break-word; }
+  .modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+  .modal-options { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; z-index: 70;
+    background: var(--surface-2); border: 1px solid var(--border-strong);
+    color: var(--text); padding: 10px 14px; border-radius: var(--radius-sm);
+    font-size: 13px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    display: none; max-width: 380px;
+  }
+  .toast.show { display: block; }
+  .toast.err { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+  .toast.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <span>MeowNet</span>
+      <span class="brand-sub">/ Нода</span>
+    </div>
+    <div class="header-right">
+      <span id="gpu-backend-badge" class="badge badge-neutral">CPU</span>
+      <span id="rpc-badge" class="badge badge-neutral"><span class="dot-sm"></span>RPC</span>
+      <span id="conn-badge" class="badge badge-warn"><span class="dot-sm"></span>Не подключен</span>
+      <button class="secondary sm" id="btn-opencode" onclick="integrateOpenCode()">В OpenCode</button>
+      <button class="secondary sm" id="btn-nettest" onclick="runNetworkTest()">Тест сети</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Top row: Coordinator connection + Active Runtime -->
+  <section class="top-grid">
+    <div class="coord-bar">
+      <div style="width:100%" class="row-between">
+        <div class="row" style="gap:8px">
+          <span class="coord-dot" id="coord-dot"></span>
+          <span class="panel-label">Координатор</span>
+        </div>
+        <span class="small muted mono" id="node-id-label">—</span>
+      </div>
+      <div class="row" style="width:100%">
+        <input id="coord-url" type="text" placeholder="144.31.227.142:8443 или домен">
+        <button id="btn-connect" class="success sm" onclick="connectProvider()">Подключить</button>
+        <button id="btn-disconnect" class="danger sm hidden" onclick="disconnectProvider()">Отключить</button>
+      </div>
+    </div>
+
+    <div class="runtime-panel" id="runtime-panel">
+      <div class="row-between">
+        <span class="panel-label">Активный инференс</span>
+        <span class="badge badge-neutral" id="rt-engine-badge">—</span>
+      </div>
+      <div class="row-between" style="gap:8px">
+        <div style="min-width:0">
+          <div class="runtime-name" id="rt-status">Остановлено</div>
+          <div class="row" style="gap:6px;margin-top:4px">
+            <span class="endpoint-chip mono" id="local-api-url">http://127.0.0.1:8787/v1</span>
+            <button class="ghost sm" style="padding:2px 6px" onclick="copyEndpoint()" title="Скопировать URL">Копир.</button>
+          </div>
+        </div>
+        <button id="btn-stop-runtime" class="danger sm hidden" onclick="stopModel()">Остановить</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="last-err" class="alert-err hidden"></div>
+
+  <!-- Engine Auto-Install Progress -->
+  <section class="card hidden" id="engine-card">
+    <div class="row-between">
+      <div>
+        <strong id="eng-title" style="font-size:13.5px">Подготовка llama-server…</strong>
+        <span class="small muted" id="eng-asset" style="margin-left:6px"></span>
+      </div>
+      <span class="badge badge-warn" id="eng-status">downloading</span>
+    </div>
+    <div class="bar-track"><div class="bar-fill" id="eng-bar" style="width:0%"></div></div>
+    <div class="row-between small muted num">
+      <span id="eng-bytes">0 B / 0 B</span>
+      <span id="eng-speed"></span>
+    </div>
+  </section>
+
+  <!-- 3 Clickable Circular Gauges -->
+  <section class="rings-grid">
+    <button type="button" class="ring-card" id="ring-card-cpu" onclick="selectMetric('cpu')">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 84 84">
+          <circle class="ring-bg" cx="42" cy="42" r="34"/>
+          <circle class="ring-fg cpu" id="ring-cpu" cx="42" cy="42" r="34" stroke-dasharray="213.63" stroke-dashoffset="213.63"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-center-val num" id="val-cpu">—</span>
+          <span class="ring-center-unit">CPU</span>
+        </div>
+      </div>
+      <div class="ring-meta">
+        <div class="ring-title">Процессор</div>
+        <div class="ring-sub" id="sub-cpu">—</div>
+        <div class="ring-hint" id="hint-cpu">Показать CPU</div>
+      </div>
+    </button>
+
+    <button type="button" class="ring-card" id="ring-card-gpu" onclick="selectMetric('gpu')">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 84 84">
+          <circle class="ring-bg" cx="42" cy="42" r="34"/>
+          <circle class="ring-fg gpu" id="ring-gpu" cx="42" cy="42" r="34" stroke-dasharray="213.63" stroke-dashoffset="213.63"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-center-val num" id="val-gpu">—</span>
+          <span class="ring-center-unit">VRAM</span>
+        </div>
+      </div>
+      <div class="ring-meta">
+        <div class="ring-title">Видеокарта</div>
+        <div class="ring-sub" id="sub-gpu">—</div>
+        <div class="ring-hint" id="hint-gpu">Показать GPU</div>
+      </div>
+    </button>
+
+    <button type="button" class="ring-card" id="ring-card-ram" onclick="selectMetric('ram')">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 84 84">
+          <circle class="ring-bg" cx="42" cy="42" r="34"/>
+          <circle class="ring-fg ram" id="ring-ram" cx="42" cy="42" r="34" stroke-dasharray="213.63" stroke-dashoffset="213.63"/>
+        </svg>
+        <div class="ring-center">
+          <span class="ring-center-val num" id="val-ram">0%</span>
+          <span class="ring-center-unit">RAM</span>
+        </div>
+      </div>
+      <div class="ring-meta">
+        <div class="ring-title">Память</div>
+        <div class="ring-sub num" id="sub-ram">—</div>
+        <div class="ring-hint" id="hint-ram">Показать RAM</div>
+      </div>
+    </button>
+  </section>
+
+  <!-- Expandable Cluster Detail Drawer -->
+  <section class="detail-panel hidden" id="metric-detail">
+    <div class="row-between" style="margin-bottom:12px">
+      <div>
+        <h2 class="card-title" id="detail-title">Ноды кластера</h2>
+        <div class="small muted num" id="detail-subtitle" style="margin-top:2px">—</div>
+      </div>
+      <button class="ghost sm" onclick="closeMetric()">Скрыть</button>
+    </div>
+    <div id="detail-list"></div>
+  </section>
+
+  <!-- Tabs -->
+  <div class="tabs-bar">
+    <nav class="tabs">
+      <button class="tab active" data-tab="models" onclick="switchTab('models')">
+        Мои модели <span class="tab-count num" id="local-count">0</span>
+      </button>
+      <button class="tab" data-tab="settings" onclick="switchTab('settings')">Диагностика и настройки</button>
+    </nav>
+  </div>
+
+  <!-- TAB 1: My Models -->
+  <section class="pane active" id="pane-models">
+    <div class="card hidden" id="downloads-card">
+      <div class="row-between" style="margin-bottom:10px">
+        <h2 class="card-title">Активные и недавние загрузки</h2>
+      </div>
+      <div id="downloads-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px">
+        <h2 class="card-title">Локальные модели</h2>
+      </div>
+      <div id="local-models"></div>
+    </div>
+
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px">
+        <div style="min-width:0">
+          <h2 class="card-title">Файлы моделей на диске</h2>
+          <div class="small muted mono" id="disk-dir" style="margin-top:3px;word-break:break-all">—</div>
+        </div>
+        <div class="row" style="gap:8px;flex-shrink:0">
+          <span class="badge badge-neutral num" id="disk-total">0 B</span>
+          <button class="secondary sm" onclick="changeModelsDir()">Сменить папку</button>
+          <button class="secondary sm" onclick="refreshDiskModels()">Обновить</button>
+        </div>
+      </div>
+      <div id="disk-models-list"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: Diagnostics & Settings -->
+  <section class="pane" id="pane-settings">
+    <div class="diag-grid">
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px">
+          <h2 class="card-title">Интеграция с OpenCode</h2>
+          <span class="badge badge-neutral" id="opencode-status-badge">—</span>
+        </div>
+        <p class="small muted" style="margin:0 0 12px">
+          Добавляет провайдер <span class="mono">meownet</span> в конфиг OpenCode и синхронизирует список моделей и размер контекста.
+        </p>
+        <div class="small muted mono" id="opencode-path" style="margin-bottom:12px;word-break:break-all">—</div>
+        <div class="row">
+          <button class="sm" onclick="integrateOpenCode('local')">Подключить локально</button>
+          <button class="secondary sm" onclick="integrateOpenCode('coordinator')">Через координатор</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between" style="margin-bottom:10px">
+          <h2 class="card-title">CUDA Toolkit</h2>
+          <span class="badge badge-neutral" id="cuda-status-badge">Авто</span>
+        </div>
+        <p class="small muted" style="margin:0 0 12px">
+          Укажите папку CUDA вручную, если <span class="mono">llama-server</span> не видит GPU автоматически.
+        </p>
+        <div class="row">
+          <input id="cuda-path" type="text" placeholder="C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4">
+          <button class="secondary sm" onclick="pickCUDAFolder()">Обзор…</button>
+          <button class="sm" onclick="saveCUDAPath()">Сохранить</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row-between" style="margin-bottom:10px">
+        <h2 class="card-title">Проверка сети и инференса</h2>
+        <button class="secondary sm" onclick="runNetworkTest(true)">Запустить тест</button>
+      </div>
+      <div id="inline-nettest">
+        <div class="small muted">Нажмите «Запустить тест», чтобы проверить координатор, кластер, RPC-воркеры и локальный инференс.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Network Test Modal -->
+<div class="modal-bg" id="nettest-bg" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head">
+      <h3>Тест сети и инференса</h3>
+      <button class="ghost sm" onclick="$('nettest-bg').classList.remove('open')">Закрыть</button>
+    </div>
+    <div class="modal-body" id="nettest-body">
+      <div class="small muted">Запуск проверок…</div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const RING_CIRC = 2 * Math.PI * 34;
+
+let state = {};
+let lastHW = {};
+let lastCluster = { connected: false, self_node_id: '', model: '', clusters: [] };
+let activeMetric = null;
+let rpcRunning = false;
+
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function toast(msg, kind = '') {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (kind ? ' ' + kind : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = 'toast'; }, 3400);
+}
+
+function fmtBytes(b) {
+  if (!b) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return b.toFixed(b >= 10 || i === 0 ? 1 : 2) + ' ' + u[i];
+}
+
+function fmtETA(s) {
+  if (!s || s <= 0) return '—';
+  const m = Math.floor(s / 60), sec = s % 60;
+  return m > 0 ? `${m}м ${sec}с` : `${sec}с`;
+}
+
+function setRingPct(id, pct) {
+  const p = Math.min(100, Math.max(0, pct || 0));
+  $(id).style.strokeDashoffset = (RING_CIRC * (1 - p / 100)).toFixed(2);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+}
+
+function selectMetric(metric) {
+  activeMetric = activeMetric === metric ? null : metric;
+  ['cpu', 'gpu', 'ram'].forEach(m => {
+    $('ring-card-' + m).classList.toggle('active', activeMetric === m);
+  });
+  $('metric-detail').classList.toggle('hidden', !activeMetric);
+  if (activeMetric) renderMetricDetail();
+}
+
+function closeMetric() {
+  activeMetric = null;
+  ['cpu', 'gpu', 'ram'].forEach(m => $('ring-card-' + m).classList.remove('active'));
+  $('metric-detail').classList.add('hidden');
+}
+
+function getPeerNodes() {
+  const clusters = lastCluster.clusters || [];
+  if (lastCluster.model && clusters.length) {
+    return { model: lastCluster.model, group: clusters[0], nodes: clusters[0].nodes || [] };
+  }
+  const map = new Map();
+  for (const g of clusters) {
+    for (const n of (g.nodes || [])) {
+      if (!map.has(n.node_id)) map.set(n.node_id, n);
+    }
+  }
+  return { model: '', group: null, nodes: Array.from(map.values()) };
+}
+
+function updateRings() {
+  const hw = lastHW || {};
+  const { group, nodes } = getPeerNodes();
+  const selfCores = hw.cpu_cores || 0;
+  const selfVRAMGB = (hw.total_vram_mb || 0) / 1024;
+  const ramTotal = hw.ram_total_mb || 0;
+  const ramFree = hw.ram_free_mb || 0;
+  const ramUsed = ramTotal > ramFree ? (ramTotal - ramFree) : 0;
+  const ramPct = ramTotal > 0 ? Math.min(100, Math.max(0, (ramUsed / ramTotal) * 100)) : 0;
+
+  const clusterCores = group ? group.total_cpu_cores : (nodes.length > 1 ? nodes.reduce((s, n) => s + (n.cpu_cores || 0), 0) : selfCores);
+  const clusterVRAM = group ? group.total_vram_gb : (nodes.length > 1 ? nodes.reduce((s, n) => s + ((n.vram_total_mb || 0) / 1024), 0) : selfVRAMGB);
+  const peerCount = nodes.length;
+
+  const cpuLoad = Math.min(100, Math.max(0, hw.cpu_load_pct || 0));
+  $('val-cpu').textContent = `${cpuLoad.toFixed(0)}%`;
+  setRingPct('ring-cpu', cpuLoad);
+  $('sub-cpu').textContent = peerCount > 1
+    ? `${clusterCores} ядер (${peerCount} нод)`
+    : `${selfCores} ядер · ${hw.cpu_model || ''}`;
+
+  const gpuUtil = Math.min(100, Math.max(0, hw.gpu_util_pct || 0));
+  const selfVRAMUsedGB = (hw.vram_used_mb || 0) / 1024;
+  const hasGPUs = (hw.gpus || []).length > 0;
+  $('val-gpu').textContent = hasGPUs ? `${gpuUtil.toFixed(0)}%` : 'CPU';
+  setRingPct('ring-gpu', hasGPUs ? gpuUtil : 0);
+  const selfGPUs = (hw.gpus || []).map(g => g.name).join(', ');
+  $('sub-gpu').textContent = peerCount > 1
+    ? `${clusterVRAM.toFixed(0)} GB VRAM (${peerCount} нод)`
+    : (hasGPUs ? `${selfVRAMUsedGB.toFixed(1)}/${selfVRAMGB.toFixed(0)} GB · ${selfGPUs}` : 'Дискретный GPU не найден');
+
+  $('val-ram').textContent = `${ramPct.toFixed(0)}%`;
+  setRingPct('ring-ram', ramPct);
+  $('ring-ram').className = 'ring-fg ram' + (ramPct >= 88 ? ' bad' : ramPct >= 70 ? ' warn' : '');
+  $('sub-ram').textContent = `${(ramUsed / 1024).toFixed(1)} / ${(ramTotal / 1024).toFixed(1)} GB`;
+
+  $('hint-cpu').textContent = peerCount > 1 ? `Показать все ${peerCount} CPU` : 'Показать CPU';
+  $('hint-gpu').textContent = peerCount > 1 ? `Показать все ${peerCount} GPU` : 'Показать GPU';
+  $('hint-ram').textContent = peerCount > 1 ? `Показать RAM (${peerCount} нод)` : 'Показать RAM';
+
+  if (activeMetric) renderMetricDetail();
+}
+
+function renderMetricDetail() {
+  if (!activeMetric) return;
+  const selfId = lastCluster.self_node_id || state.node_id || '';
+  const { model, group, nodes } = getPeerNodes();
+  const hw = lastHW || {};
+
+  const list = nodes.length ? nodes : [{
+    node_id: selfId || 'local',
+    display_name: state.display_name || 'Этот ПК',
+    model_status: model ? 'running' : 'local',
+    cpu_cores: hw.cpu_cores || 0,
+    cpu_load_pct: hw.cpu_load_pct || 0,
+    cpu_model: hw.cpu_model || '',
+    ram_total_mb: hw.ram_total_mb || 0,
+    ram_free_mb: hw.ram_free_mb || 0,
+    ram_used_pct: hw.ram_total_mb ? ((hw.ram_total_mb - hw.ram_free_mb) / hw.ram_total_mb) * 100 : 0,
+    vram_total_mb: hw.total_vram_mb || 0,
+    gpu_util_pct: hw.gpu_util_pct || 0,
+    gpus: hw.gpus || [],
+    rpc_active: rpcRunning,
+  }];
+
+  const titles = {
+    gpu: 'GPU на кластере',
+    cpu: 'CPU на кластере',
+    ram: 'RAM на кластере',
+  };
+  $('detail-title').textContent = titles[activeMetric] || 'Ноды';
+  $('detail-subtitle').textContent = model
+    ? `Модель: ${model} · Нод: ${list.length}` + (group && group.total_vram_gb ? ` · Суммарно ${group.total_vram_gb.toFixed(1)} GB VRAM` : '')
+    : (lastCluster.connected ? `В сети нод: ${list.length}` : 'Локальный ПК (подключитесь к координатору для общих нод)');
+
+  $('detail-list').innerHTML = list.map(n => {
+    const isMe = n.node_id === selfId || n.node_id === 'local';
+    const badges = `
+      ${isMe ? '<span class="badge badge-ok">Вы</span>' : ''}
+      ${n.rpc_active ? '<span class="badge badge-info">RPC</span>' : ''}
+      ${n.model_status === 'running' ? '<span class="badge badge-ok">running</span>' : ''}
+    `;
+
+    if (activeMetric === 'gpu') {
+      const gpus = (n.gpus || []).length
+        ? n.gpus.map(g => `${esc(g.name)} (${((g.vram_used_mb || 0) / 1024).toFixed(1)}/${((g.vram_mb || 0) / 1024).toFixed(1)} GB${g.util_pct != null ? ` · ${g.util_pct.toFixed(0)}%` : ''})`).join(' · ')
+        : ((n.vram_total_mb || 0) > 0 ? `${((n.vram_total_mb || 0) / 1024).toFixed(1)} GB VRAM` : 'CPU режим');
+      const gPct = Math.min(100, Math.max(0, n.gpu_util_pct || 0));
+      const gFill = gPct >= 88 ? 'bad' : gPct >= 70 ? 'warn' : 'ok';
+      return `<div class="detail-item ${isMe ? 'me' : ''}">
+        <div class="row-between">
+          <div class="row" style="gap:7px"><span class="item-title">${esc(n.display_name || n.node_id)}</span>${badges}</div>
+          <span class="small muted num">${gPct.toFixed(0)}% · ${((n.vram_total_mb || 0) / 1024).toFixed(1)} GB VRAM</span>
+        </div>
+        <div class="bar-track" style="margin:2px 0"><div class="bar-fill ${gFill}" style="width:${gPct.toFixed(1)}%"></div></div>
+        <div class="small muted">${gpus}</div>
+      </div>`;
+    }
+
+    if (activeMetric === 'cpu') {
+      const cPct = Math.min(100, Math.max(0, n.cpu_load_pct || 0));
+      const cFill = cPct >= 88 ? 'bad' : cPct >= 70 ? 'warn' : '';
+      return `<div class="detail-item ${isMe ? 'me' : ''}">
+        <div class="row-between">
+          <div class="row" style="gap:7px"><span class="item-title">${esc(n.display_name || n.node_id)}</span>${badges}</div>
+          <span class="small muted num">${cPct.toFixed(0)}% · ${n.cpu_cores || 0} ядер</span>
+        </div>
+        <div class="bar-track" style="margin:2px 0"><div class="bar-fill ${cFill}" style="width:${cPct.toFixed(1)}%"></div></div>
+        <div class="small muted">${esc(n.cpu_model || '—')}${n.latency_ms ? ` · ${n.latency_ms} ms` : ''}</div>
+      </div>`;
+    }
+
+    const pct = Math.min(100, Math.max(0, n.ram_used_pct || 0));
+    const fillCls = pct >= 88 ? 'bad' : pct >= 70 ? 'warn' : 'ok';
+    const usedGB = (((n.ram_total_mb || 0) - (n.ram_free_mb || 0)) / 1024).toFixed(1);
+    const totalGB = ((n.ram_total_mb || 0) / 1024).toFixed(1);
+    return `<div class="detail-item ${isMe ? 'me' : ''}">
+      <div class="row-between">
+        <div class="row" style="gap:7px"><span class="item-title">${esc(n.display_name || n.node_id)}</span>${badges}</div>
+        <span class="small muted num">${usedGB} / ${totalGB} GB (${pct.toFixed(0)}%)</span>
+      </div>
+      <div class="bar-track" style="margin:2px 0 0"><div class="bar-fill ${fillCls}" style="width:${pct.toFixed(1)}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+async function copyEndpoint() {
+  const url = $('local-api-url').textContent.trim();
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('URL скопирован', 'ok');
+  } catch {
+    toast('Не удалось скопировать', 'err');
+  }
+}
+
+async function refreshStatus() {
+  try {
+    const res = await fetch('/api/status').then(r => r.json());
+    state = res.state || {};
+    lastHW = res.hardware || {};
+    const rt = res.runtime || {};
+    const rpc = res.rpc || {};
+    rpcRunning = !!rpc.running;
+
+    $('local-api-url').textContent = location.origin + '/v1';
+    $('node-id-label').textContent = state.node_id ? state.node_id.slice(0, 18) : '—';
+
+    if (!$('coord-url').value && state.coordinator_url) {
+      $('coord-url').value = state.coordinator_url.replace(/^https?:\/\//, '');
+    }
+    if (!$('cuda-path').value && state.cuda_path) {
+      $('cuda-path').value = state.cuda_path;
+    }
+    $('cuda-status-badge').textContent = state.cuda_path ? 'Задан' : 'Авто';
+    $('cuda-status-badge').className = 'badge ' + (state.cuda_path ? 'badge-info' : 'badge-neutral');
+
+    const connBadge = $('conn-badge');
+    const dot = $('coord-dot');
+    if (state.connected) {
+      dot.className = 'coord-dot on';
+      connBadge.className = 'badge badge-ok';
+      connBadge.innerHTML = '<span class="dot-sm"></span>Онлайн';
+      $('btn-connect').textContent = 'Обновить';
+      $('btn-connect').className = 'secondary sm';
+      $('btn-disconnect').classList.remove('hidden');
+    } else {
+      dot.className = 'coord-dot';
+      connBadge.className = 'badge badge-warn';
+      connBadge.innerHTML = '<span class="dot-sm"></span>Не подключен';
+      $('btn-connect').textContent = 'Подключить';
+      $('btn-connect').className = 'success sm';
+      $('btn-disconnect').classList.add('hidden');
+    }
+
+    const gb = (rt.gpu_backend || 'cpu').toUpperCase();
+    const gbBadge = $('gpu-backend-badge');
+    gbBadge.textContent = gb;
+    gbBadge.className = 'badge ' + (gb !== 'CPU' ? 'badge-info' : 'badge-neutral');
+
+    const rpcBadge = $('rpc-badge');
+    if (rpc.running) {
+      rpcBadge.className = 'badge badge-info';
+      rpcBadge.innerHTML = `<span class="dot-sm"></span>RPC :${rpc.port || 50052}`;
+    } else if (rpc.available) {
+      rpcBadge.className = 'badge badge-neutral';
+      rpcBadge.innerHTML = '<span class="dot-sm"></span>RPC готов';
+    } else {
+      rpcBadge.className = 'badge badge-neutral';
+      rpcBadge.innerHTML = '<span class="dot-sm"></span>RPC нет';
+    }
+
+    const rtPanel = $('runtime-panel');
+    const engBadge = $('rt-engine-badge');
+    const stopBtn = $('btn-stop-runtime');
+    if (rt.running) {
+      rtPanel.classList.add('active');
+      engBadge.textContent = rt.engine || 'running';
+      engBadge.className = 'badge badge-ok';
+      const ctxPart = rt.context_size ? ` · ctx ${rt.context_size}` : '';
+      const rpcPart = (rt.rpc_servers || []).length ? ` · RPC: ${rt.rpc_servers.length}` : '';
+      $('rt-status').textContent = `${rt.model_id}${ctxPart}${rpcPart}`;
+      stopBtn.classList.remove('hidden');
+    } else {
+      rtPanel.classList.remove('active');
+      engBadge.textContent = rt.engine || 'idle';
+      engBadge.className = 'badge badge-neutral';
+      $('rt-status').textContent = 'Остановлено';
+      stopBtn.classList.add('hidden');
+    }
+
+    const errEl = $('last-err');
+    if (res.last_error) {
+      errEl.textContent = res.last_error;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.classList.add('hidden');
+    }
+
+    const inst = rt.install || {};
+    const engCard = $('engine-card');
+    if (inst.active || inst.status === 'checking' || inst.status === 'downloading' || inst.status === 'extracting') {
+      engCard.classList.remove('hidden');
+      const pct = Math.min(100, Math.max(0, inst.percent || 0)).toFixed(1);
+      $('eng-title').textContent = inst.status === 'extracting' ? 'Распаковка llama-server / rpc-server…' : 'Авто-установка движка…';
+      $('eng-asset').textContent = inst.asset_name || '';
+      $('eng-status').textContent = inst.status;
+      $('eng-bar').style.width = pct + '%';
+      $('eng-bytes').textContent = `${pct}% · ${fmtBytes(inst.bytes_done)} / ${fmtBytes(inst.bytes_total)}`;
+      $('eng-speed').textContent = inst.speed_bps ? fmtBytes(inst.speed_bps) + '/с' : (inst.target_dir || '');
+    } else {
+      engCard.classList.add('hidden');
+    }
+
+    updateRings();
+    renderLocalModels(state.models || []);
+  } catch {
+    $('conn-badge').className = 'badge badge-bad';
+    $('conn-badge').innerHTML = '<span class="dot-sm"></span>Нет связи';
+  }
+}
+
+async function refreshCluster() {
+  try {
+    lastCluster = await fetch('/api/cluster').then(r => r.json());
+    updateRings();
+  } catch {}
+}
+
+function renderLocalModels(models) {
+  $('local-count').textContent = models.length;
+  if (!models.length) {
+    $('local-models').innerHTML = `
+      <div class="empty-state">
+        <p style="margin:0">Локальных моделей пока нет. Поместите файлы GGUF в папку моделей.</p>
+      </div>`;
+    return;
+  }
+  $('local-models').innerHTML = models.map(m => {
+    const running = m.status === 'running';
+    const fmtBadge = '<span class="badge badge-neutral">GGUF</span>';
+    const action = running
+      ? `<button class="danger sm" onclick="stopModel()">Остановить</button>`
+      : `<button class="sm" data-start-id="${esc(m.id)}" onclick="startModel(this.dataset.startId)">Запустить</button>`;
+    const delBtn = `<button class="danger sm" data-del-id="${esc(m.id)}" data-del-path="${esc(m.local_path || '')}" title="${running ? 'Сначала остановите модель' : 'Удалить модель и файл с диска'}" ${running ? 'disabled' : ''} onclick="deleteDiskModel(this)">Удалить</button>`;
+    return `<div class="list-row ${running ? 'running' : ''}">
+      <div style="min-width:0">
+        <div class="row" style="gap:8px">
+          <span class="item-title">${esc(m.id)}</span>
+          ${fmtBadge}
+          ${running ? '<span class="badge badge-ok"><span class="dot-sm"></span>Запущена</span>' : '<span class="badge badge-neutral">Готова</span>'}
+        </div>
+        <div class="item-sub num">${esc(m.filename)} · ${fmtBytes(m.size_bytes)}</div>
+      </div>
+      <div class="row" style="gap:8px;flex-shrink:0">${action}${delBtn}</div>
+    </div>`;
+  }).join('');
+}
+
+async function refreshDownloads() {
+  try {
+    const res = await fetch('/api/downloads').then(r => r.json());
+    const list = res.downloads || [];
+    if (!list.length) {
+      $('downloads-card').classList.add('hidden');
+      return;
+    }
+    $('downloads-card').classList.remove('hidden');
+    $('downloads-list').innerHTML = list.slice().reverse().map(d => {
+      const pct = Math.min(100, Math.max(0, d.percent || 0)).toFixed(1);
+      const active = d.status === 'downloading';
+      const fillCls = d.status === 'completed' ? 'ok' : d.status === 'failed' ? 'bad' : '';
+      const badgeCls = d.status === 'completed' ? 'badge-ok' : d.status === 'failed' ? 'badge-bad' : 'badge-warn';
+      return `<div class="progress-item">
+        <div class="row-between">
+          <div style="min-width:0">
+            <span class="item-title">${esc(d.repo_id || d.filename)}</span>
+            <span class="small muted"> · ${esc(d.filename)}</span>
+          </div>
+          <div class="row" style="gap:8px">
+            <span class="badge ${badgeCls}">${esc(d.status)}</span>
+            ${active ? `<button class="danger sm" data-dl-id="${esc(d.id)}" onclick="cancelDl(this.dataset.dlId)">Отмена</button>` : ''}
+          </div>
+        </div>
+        <div class="bar-track"><div class="bar-fill ${fillCls}" style="width:${pct}%"></div></div>
+        <div class="row-between small muted num">
+          <span>${pct}% · ${fmtBytes(d.bytes_done)} / ${fmtBytes(d.bytes_total)}</span>
+          <span>${active ? fmtBytes(d.speed_bps) + '/с · ETA ' + fmtETA(d.eta_seconds) : esc(d.error || d.dest_path || '')}</span>
+        </div>
+      </div>`;
+    }).join('');
+  } catch {}
+}
+
+async function cancelDl(id) {
+  await fetch('/api/downloads/' + encodeURIComponent(id) + '/cancel', { method: 'POST' });
+  toast('Загрузка отменена');
+  refreshDownloads();
+}
+
+async function startModel(id) {
+  try {
+    const r = await fetch('/api/runtime/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model_id: id, port: 8089, use_cluster_rpc: true })
+    });
+    if (!r.ok) {
+      const errText = await r.text().catch(() => '');
+      toast(errText || 'Не удалось запустить модель', 'err');
+    } else {
+      toast('Запуск модели…', 'ok');
+    }
+  } catch {
+    toast('Ошибка сети при запуске модели', 'err');
+  } finally {
+    refreshStatus();
+    refreshCluster();
+  }
+}
+
+async function stopModel() {
+  try {
+    await fetch('/api/runtime/stop', { method: 'POST' });
+    toast('Модель остановлена');
+  } catch {
+    toast('Не удалось остановить модель', 'err');
+  } finally {
+    refreshStatus();
+    refreshCluster();
+  }
+}
+
+function normalizeCoordURL(raw) {
+  const v = (raw || '').trim();
+  if (!v) return '';
+  if (/^https?:\/\//i.test(v)) return v;
+  return 'https://' + v;
+}
+
+async function connectProvider() {
+  const btn = $('btn-connect');
+  btn.disabled = true;
+  const prev = btn.textContent;
+  btn.textContent = '…';
+  try {
+    const r = await fetch('/api/coordinator/connect', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        coordinator_url: normalizeCoordURL($('coord-url').value),
+        display_name: state.display_name || ''
+      })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) toast(d.error || 'Не удалось подключиться', 'err');
+    else toast('Подключено', 'ok');
+  } catch {
+    toast('Ошибка сети при подключении', 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prev;
+    refreshStatus();
+    refreshCluster();
+  }
+}
+
+async function disconnectProvider() {
+  try {
+    await fetch('/api/coordinator/disconnect', { method: 'POST' });
+    toast('Отключено');
+  } finally {
+    refreshStatus();
+    refreshCluster();
+  }
+}
+
+async function refreshOpenCode() {
+  try {
+    const r = await fetch('/api/integrations/opencode').then(x => x.json());
+    const btn = $('btn-opencode');
+    const badge = $('opencode-status-badge');
+    $('opencode-path').textContent = r.path || '~/.config/opencode/opencode.json';
+    if (r.configured) {
+      btn.textContent = 'OpenCode ✓';
+      badge.textContent = 'Подключено';
+      badge.className = 'badge badge-ok';
+    } else {
+      btn.textContent = 'В OpenCode';
+      badge.textContent = 'Не настроено';
+      badge.className = 'badge badge-neutral';
+    }
+  } catch {}
+}
+
+async function integrateOpenCode(mode = 'local') {
+  const btn = $('btn-opencode');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/integrations/opencode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      toast(d.error || 'Не удалось настроить OpenCode', 'err');
+      return;
+    }
+    toast(`Добавлено в OpenCode (${d.models} мод.) · ${d.base_url}`, 'ok');
+    refreshOpenCode();
+  } catch {
+    toast('Ошибка интеграции с OpenCode', 'err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderChecksHtml(checks) {
+  return (checks || []).map(c => `
+    <div class="list-row" style="padding:10px 12px">
+      <div style="min-width:0">
+        <div class="item-title">${esc(c.name)}</div>
+        <div class="item-sub">${esc(c.detail || '')}</div>
+      </div>
+      <div class="row" style="gap:8px;flex-shrink:0">
+        ${c.ms ? `<span class="small muted num">${c.ms} ms</span>` : ''}
+        <span class="badge ${c.ok ? 'badge-ok' : 'badge-bad'}">${c.ok ? 'OK' : 'FAIL'}</span>
+      </div>
+    </div>`).join('') + `<button class="secondary sm" style="margin-top:10px" onclick="runNetworkTest(false)">Повторить</button>`;
+}
+
+async function runNetworkTest(inline = false) {
+  const btn = $('btn-nettest');
+  btn.disabled = true;
+  const loadingHtml = '<div class="small muted">Проверка координатора, кластера, RPC и модели…</div>';
+  $('inline-nettest').innerHTML = loadingHtml;
+  if (!inline) {
+    $('nettest-body').innerHTML = loadingHtml;
+    $('nettest-bg').classList.add('open');
+  }
+  try {
+    const res = await fetch('/api/network/test', { method: 'POST' }).then(r => r.json());
+    const html = renderChecksHtml(res.checks || []);
+    $('inline-nettest').innerHTML = html;
+    if (!inline) $('nettest-body').innerHTML = html;
+  } catch (e) {
+    const errHtml = `<div class="alert-err">Ошибка теста: ${esc(e.message)}</div>`;
+    $('inline-nettest').innerHTML = errHtml;
+    if (!inline) $('nettest-body').innerHTML = errHtml;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function pickCUDAFolder() {
+  const r = await fetch('/api/dialog/folder', { method: 'POST' }).then(x => x.json());
+  if (r.ok && r.path) $('cuda-path').value = r.path;
+  else if (r.error && r.error !== 'cancelled') toast(r.error, 'err');
+}
+
+async function saveCUDAPath() {
+  const p = $('cuda-path').value.trim();
+  const r = await fetch('/api/settings/cuda', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ cuda_path: p })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    toast(d.error || 'Не удалось сохранить путь к CUDA', 'err');
+    return;
+  }
+  state.cuda_path = d.cuda_path || '';
+  toast(p ? 'Путь к CUDA сохранён' : 'Путь к CUDA сброшен', 'ok');
+  refreshStatus();
+}
+
+async function refreshDiskModels() {
+  try {
+    const res = await fetch('/api/models/disk').then(r => r.json());
+    $('disk-dir').textContent = res.dir || '—';
+    $('disk-total').textContent = fmtBytes(res.total_bytes || 0);
+    const entries = res.entries || [];
+    if (!entries.length) {
+      $('disk-models-list').innerHTML = '<div class="small muted">В директории нет файлов моделей</div>';
+      return;
+    }
+    $('disk-models-list').innerHTML = entries.map(e => {
+      const fmt = (e.format || 'gguf').toUpperCase();
+      const fmtCls = 'badge-neutral';
+      const statusBadge = e.running
+        ? '<span class="badge badge-ok"><span class="dot-sm"></span>Запущена</span>'
+        : (e.tracked ? '<span class="badge badge-neutral">В списке</span>' : '<span class="badge badge-warn">Только на диске</span>');
+      const countText = e.is_dir ? ` · ${e.file_count} файл.` : '';
+      const dateText = e.mod_time ? new Date(e.mod_time).toLocaleDateString() : '';
+      const delTitle = e.running ? 'Сначала остановите модель' : 'Удалить с диска';
+      return `<div class="list-row ${e.running ? 'running' : ''}">
+        <div style="min-width:0">
+          <div class="row" style="gap:8px">
+            <span class="item-title mono" style="font-size:13px">${esc(e.name)}</span>
+            <span class="badge ${fmtCls}">${esc(fmt)}</span>
+            ${statusBadge}
+          </div>
+          <div class="item-sub num">${fmtBytes(e.size_bytes)}${countText}${dateText ? ' · ' + esc(dateText) : ''}</div>
+        </div>
+        <button class="danger sm" data-del-path="${esc(e.path)}" title="${delTitle}" ${e.running ? 'disabled' : ''} onclick="deleteDiskModel(this)">Удалить</button>
+      </div>`;
+    }).join('');
+  } catch {
+    $('disk-models-list').innerHTML = '<div class="alert-err">Не удалось прочитать директорию моделей</div>';
+  }
+}
+
+async function deleteDiskModel(btn) {
+  const path = btn.dataset.delPath || '';
+  const modelId = btn.dataset.delId || '';
+  if (!path && !modelId) return;
+  btn.disabled = true;
+  const prev = btn.textContent;
+  btn.textContent = 'Удаление…';
+  try {
+    const r = await fetch('/api/models/disk', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path, model_id: modelId })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      toast(d.error || 'Не удалось удалить файл', 'err');
+      btn.disabled = false;
+      btn.textContent = prev;
+      return;
+    }
+    toast(d.freed_bytes ? `Удалено · освобождено ${fmtBytes(d.freed_bytes)}` : 'Удалено из списка', 'ok');
+    refreshDiskModels();
+    refreshStatus();
+  } catch {
+    toast('Ошибка сети при удалении', 'err');
+    btn.disabled = false;
+    btn.textContent = prev;
+  }
+}
+
+async function changeModelsDir() {
+  const r = await fetch('/api/dialog/folder', { method: 'POST' }).then(x => x.json());
+  if (r.ok && r.path) {
+    refreshDiskModels();
+    refreshStatus();
+    toast('Папка моделей обновлена', 'ok');
+  } else if (r.error && r.error !== 'cancelled') {
+    toast(r.error, 'err');
+  }
+}
+
+refreshStatus();
+refreshDownloads();
+refreshDiskModels();
+refreshCluster();
+refreshOpenCode();
+setInterval(refreshDownloads, 800);
+setInterval(refreshStatus, 1500);
+setInterval(refreshCluster, 3000);
+setInterval(refreshDiskModels, 5000);
+</script>
+</body>
+</html>
