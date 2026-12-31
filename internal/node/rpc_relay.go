@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -46,6 +47,10 @@ func (a *App) startRPCRelayWorkerLoop(ctx context.Context) {
 
 			localRPCAddr := fmt.Sprintf("127.0.0.1:%d", rpcSt.Port)
 			if err := a.serveOneRelayWaiter(ctx, coordURL, nodeID, token, localRPCAddr); err != nil {
+				// Coordinator cleanly closes idle standby slots every 10 minutes; reconnect quietly.
+				if errors.Is(err, io.EOF) {
+					continue
+				}
 				log.Printf("[node] rpc relay worker retry in 4s: %v", err)
 				select {
 				case <-ctx.Done():

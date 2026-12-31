@@ -93,12 +93,14 @@ func (s *Server) handleRPCRelayWorker(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	// Wait quietly until paired with a master dialer or disconnected.
+	timer := time.NewTimer(10 * time.Minute)
+	defer timer.Stop()
 	select {
 	case peer := <-waiter.ch:
 		defer conn.Close()
 		defer peer.Close()
 		spliceRaw(conn, br.Reader, peer, nil)
-	case <-time.After(10 * time.Minute):
+	case <-timer.C:
 		s.removeRelayWaiter(nodeID, waiter)
 		_ = conn.Close()
 	case <-r.Context().Done():
