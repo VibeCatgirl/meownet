@@ -224,18 +224,14 @@ func (a *App) Run(ctx context.Context) error {
 		}()
 	}
 	a.lan.Start(ctx)
-	a.startRPCRelayWorkerLoop(ctx)
-	go a.syncOpenCodeIfConfigured()
-	if a.cfg.OpenBrowser {
-		go func() {
-			time.Sleep(400 * time.Millisecond)
-			OpenBrowser(url)
-		}()
-	}
-
 	// Auto-resume last running model on startup so restarting the app keeps serving.
 	var resumeModel *protocol.ModelInfo
 	a.mu.Lock()
+	if a.state.CoordinatorURL != "" {
+		// Require a fresh session from auto-connect before dialing RPC relay
+		// so we never hit 401 with a stale persisted token on startup.
+		a.state.Connected = false
+	}
 	for i := range a.state.Models {
 		if a.state.Models[i].Status == "running" {
 			cp := a.state.Models[i]
@@ -251,6 +247,14 @@ func (a *App) Run(ctx context.Context) error {
 	}
 	a.saveState()
 	a.mu.Unlock()
+	a.startRPCRelayWorkerLoop(ctx)
+	go a.syncOpenCodeIfConfigured()
+	if a.cfg.OpenBrowser {
+		go func() {
+			time.Sleep(400 * time.Millisecond)
+			OpenBrowser(url)
+		}()
+	}
 	if resumeModel != nil {
 		go func(m protocol.ModelInfo) {
 			log.Printf("[node] auto-resuming model %s (%s)...", m.ID, m.LocalPath)
