@@ -21,13 +21,16 @@ Distributed **GGUF** LLM inference network built in Go around `llama.cpp` (`llam
 - Split-GGUF support (always starts from shard `00001` and captures `stderr` tail on crash).
 - Local OpenAI-compatible proxy (`/v1/models`, `/v1/chat/completions`) with SSE streaming (`ResponseHeaderTimeout: 5m`, no hard 120s stream cutoff).
 - RPC priority order: (1) direct LAN peers (`<1 ms` RTT, zero coordinator traffic), (2) direct TCP to coordinator-advertised peers, (3) coordinator TCP relay fallback when a model exceeds 80% of local VRAM.
+- Relay worker keeps **3 concurrent standby slots** (`rpcRelayStandbySlots = 3`) and waits for a fresh coordinator session on startup before dialing, avoiding `401` and `503` races during rapid `llama-server` startup probes.
+- Resolves `llama-server` and `ggml-rpc-server` binaries to absolute paths (`filepath.Abs`) so relative-directory `exec.ErrDot` errors never occur.
 - Works on Windows (`amd64`), Linux (`amd64`, `arm64` / Android), and macOS (`arm64`).
 
 ### Coordinator (`cmd/coordinator`)
 - Fullscreen admin dashboard with `HttpOnly; SameSite=Strict` session cookies (plus `Authorization: Bearer` support).
 - Embedded Root CA (`ca.crt`, 10 years), auto-renewing TLS server certificate (`server.crt`, 90 days, renewed below 30% remaining lifetime), and node trust certificates (`node.crt`, 30 days).
 - Anti-fraud proof-of-capability challenges (ECDSA-signed SHA-256 CPU chain + RAM stride benchmark, core/IP/fingerprint anomaly scoring).
-- OpenAI-compatible gateway (`/v1/models`, `/v1/chat/completions`) routing across `verified` online nodes (direct `EndpointURL` streaming or reverse-tunnel job queue behind NAT).
+- OpenAI-compatible gateway (`/v1/models`, `/v1/chat/completions`) routing across `verified` online nodes via either `Models` (`status == "running"`) or `ActiveModel` (direct `EndpointURL` streaming or reverse-tunnel job queue behind NAT).
+- IPv6-safe RPC address resolution via `net.JoinHostPort`.
 - Optional bearer API key protection on `/v1/*` via `-api-key` / `MEOWNET_API_KEY`.
 - Authenticated TCP relay for `llama.cpp --rpc` (`/api/rpc/relay/worker`, `/api/rpc/relay/dial`) requiring valid node bearer tokens on both ends.
 - Management CLI (`scripts/manage-coordinator.sh` installed as `meownet-ctl`).
@@ -121,6 +124,18 @@ Be aware of the exact guarantees implemented today:
 - **Admin authentication**: Auto-generated `admin.token` has 192 bits of entropy (48 hex chars) and is compared with `subtle.ConstantTimeCompare`, but `/api/admin/login` currently has no per-IP rate limiting or 2FA.
 - **LAN discovery**: UDP `:45892` beacons are unsigned plaintext JSON intended for trusted home/office networks. Any device on the same subnet sending a valid JSON packet with a `node_id` will appear in the LAN peer list.
 - **NAT job queue streaming**: When routing `/v1/chat/completions` through the coordinator's long-poll reverse tunnel (no direct `EndpointURL`), responses are returned as a single JSON payload instead of SSE streaming.
+
+## Verified Collaborative Inference
+
+Tested live on a 2-device cluster (Windows PC + Android phone over direct LAN TCP, `qwen2.5-0.5b-instruct-q4_k_m.gguf`, `25/25` layers offloaded):
+
+| Device | Role | Model Buffer | KV Cache | Compute Buffer |
+|---|---|---|---|---|
+| `DESKTOP-I0PQI2V` (`RTX 3060 Ti`, Vulkan0) | Master (`llama-server`) | `215.42 MiB` | `8.00 MiB` | `39.41 MiB` |
+| `TECNO-LI7` (Android ARM64, RPC0) | Worker (`ggml-rpc-server`) | `158.29 MiB` | `16.00 MiB` | `39.41 MiB` |
+| Host CPU (`CPU_Mapped`) | Fallback | `89.26 MiB` | — | `27.45 MiB` |
+
+Prompt eval: `9.12 tok/s` (`3945.99 ms / 36 tokens`); generation: `1.97 tok/s` (`1520.75 ms / 4 tokens`). On small models that fit in local VRAM, cross-device latency is dominated by Wi-Fi RTT between layers; splitting pays off when a model exceeds a single node's VRAM.
 
 ## Build & Test
 
